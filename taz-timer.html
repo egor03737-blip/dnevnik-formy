@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Таз и осанка — таймер</title>
+<meta name="claude:search" content="Таймер домашней тренировки для таза и осанки: упражнения идут по очереди с обратным отсчётом, подсказками по технике, звуком и переходом к следующему. Три набора: ежедневный на 12 минут, расширенный на 20 минут и короткий перерыв от сидения. Похоже на интервальный таймер или карточку упражнений с большим кольцом отсчёта.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffd84d,#17160f);--ink:light-dark(#141310,#f6f1df);--mut:light-dark(#5b5130,#b4ab8c);
+--card:light-dark(#fff8dc,#24221a);--line:light-dark(#e7c43a,#3a3727);--acc:light-dark(#141310,#ffd84d);--acc-ink:light-dark(#ffd84d,#141310);
+--hot:#e8441e;--ring:light-dark(#f1c731,#2f2c20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 40px}
+h1{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;font-weight:800}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.week{display:flex;gap:6px}
+.week span{width:30px;text-align:center;font-size:13px;color:var(--mut)}
+.week b{display:block;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);margin-top:2px}
+.week .on b{background:var(--ink)}
+.week .td{color:var(--ink);font-weight:800}
+.tabs{display:flex;gap:8px;margin:18px 0 6px;overflow-x:auto}
+.tabs button{flex:none;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+.ringbox{position:relative;width:min(78vw,340px);aspect-ratio:1;margin:6px auto 0}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringbox circle{fill:none;stroke-width:14}
+#bgc{stroke:var(--ring)}
+#fgc{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.rest #fgc{stroke:var(--hot)}
+.mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:16%}
+#time{font-size:clamp(56px,16vw,88px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#phase{font-weight:700;margin-top:6px}
+.rest #phase{color:var(--hot)}
+#side{font-size:14px;color:var(--mut)}
+.ex{background:var(--card);border-radius:20px;padding:18px 18px 16px}
+#exn{font-size:clamp(22px,5vw,28px);font-weight:800;line-height:1.1}
+#exm{color:var(--mut);font-weight:700;margin-top:4px}
+#how{margin-top:10px}
+#cue{margin-top:10px;padding-left:12px;border-left:4px solid var(--ink);font-weight:700}
+#bad{margin-top:8px;font-size:15px;color:var(--mut)}
+#bad:empty,#cue:empty{display:none}
+.ctl{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:10px;align-items:center}
+.ctl button{border-radius:16px;border:2px solid var(--ink);height:64px;font-weight:800;font-size:18px}
+#go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.sub{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--mut)}
+.sub label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.sub input{width:22px;height:22px;accent-color:var(--ink)}
+.bar{height:8px;border-radius:9px;background:var(--ring);overflow:hidden}
+.bar b{display:block;height:100%;background:var(--ink);width:0}
+ol{list-style:none;margin:0;padding:0;background:var(--card);border-radius:20px;overflow:hidden}
+ol li button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+ol li:last-child button{border-bottom:0}
+ol li .n{font-weight:700}
+ol li .d{color:var(--mut);font-variant-numeric:tabular-nums}
+ol li.done .n{text-decoration:line-through;color:var(--mut)}
+ol li.cur button{background:var(--ink);color:var(--bg)}
+ol li.cur .d{color:inherit}
+.rules{background:var(--ink);color:var(--bg);border-radius:20px;padding:18px}
+.rules h2{margin:0 0 8px}
+.rules ul{margin:0;padding-left:20px}
+.rules li{margin:6px 0}
+#fin{display:none;text-align:center;background:var(--card);border-radius:20px;padding:24px}
+#fin.on{display:block}
+#fin b{font-size:28px;display:block}
+@media(min-width:720px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.ringbox{width:100%}}
+@media(prefers-reduced-motion:reduce){#fgc{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Таз и осанка</h1><p id="sum" style="color:var(--mut);font-weight:700;margin-top:6px">Ежедневный комплекс</p></div>
+  <div class="week" id="week" aria-label="Сделано за 7 дней"></div>
+</div>
+
+<div class="tabs" id="tabs" role="group" aria-label="Комплекс"></div>
+
+<div class="stage" id="stage">
+  <div class="ringbox" id="ringbox">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle id="bgc" cx="100" cy="100" r="88"/><circle id="fgc" cx="100" cy="100" r="88"/></svg>
+    <div class="mid"><div id="time" aria-live="off">0:00</div><div id="phase">Готовы?</div><div id="side"></div></div>
+  </div>
+  <div style="display:grid;gap:14px">
+    <div class="ex">
+      <div id="exn">Упражнение</div>
+      <div id="exm"></div>
+      <p id="how"></p>
+      <p id="cue"></p>
+      <p id="bad"></p>
+    </div>
+    <div class="ctl">
+      <button id="prev" aria-label="Назад">‹</button>
+      <button id="go">Старт</button>
+      <button id="next" aria-label="Дальше">›</button>
+    </div>
+    <div class="bar"><b id="prog"></b></div>
+    <div class="sub">
+      <span id="left">Осталось 0:00</span>
+      <label><input type="checkbox" id="snd" checked> Звук</label>
+    </div>
+  </div>
+</div>
+
+<div id="fin" style="margin-top:14px"><b>Готово</b><p>Отмечено в календаре. Завтра в это же время.</p><button id="again" style="margin-top:10px;padding:0 20px;border:2px solid var(--ink);border-radius:999px;font-weight:700">Ещё раз</button></div>
+
+<h2>По шагам</h2>
+<ol id="list"></ol>
+
+<div class="rules" style="margin-top:28px">
+  <h2>Три правила</h2>
+  <ul>
+    <li><b>Сначала подкрутить таз, потом двигаться.</b> Выдох, рёбра вниз, копчик слегка под себя, пресс на 20–30%.</li>
+    <li><b>Боль больше 3 из 10</b> — меньше амплитуда или пропустить. Острая боль, прострел в ногу, онемение — стоп.</li>
+    <li><b>Растяжка без пружинок</b>, плавно на выдохе. Глубокие асимметричные растяжки не форсировать из-за крестца.</li>
+  </ul>
+</div>
+</main>
+
+<script>
+{
+const REST='rest';
+// step: [name, seconds, meta, how, cue, bad, side]
+const EX={
+br:{n:'Дыхание 90/90',how:'Лёжа на спине, стопы на стене, колени и бёдра под 90°. Вдох носом 4 с, полный выдох ртом 6 с. Ступнями слегка тяните стену вниз.',cue:'На выдохе рёбра опускаются, поясница прижимается к полу.',bad:'Не задерживайте дыхание и не выгибайте поясницу на вдохе.'},
+db:{n:'Мёртвый жук',how:'Лёжа на спине, руки вверх, колени над тазом. Медленно опускайте противоположные руку и ногу, возвращайте, меняйте сторону.',cue:'Поясница не отрывается от пола ни на миг.',bad:'Если поясница отрывается — опускайте ногу ниже не так далеко.'},
+gb:{n:'Ягодичный мост с паузой',how:'Лёжа, стопы на ширине таза. Сначала подкрутите копчик, потом поднимайте таз. Наверху пауза 2 с.',cue:'Жечь должно в ягодицах.',bad:'Тянет в пояснице или сзади бедра — меньше высота, стопы ближе к тазу.'},
+hf:{n:'Сгибатель бедра в полувыпаде',how:'Колено на подушке, вторая нога впереди. Подкрутите таз, сожмите ягодицу ноги на колене и чуть подайтесь вперёд.',cue:'Тянет спереди бедра, а не в пояснице.',bad:'Не прогибайтесь в пояснице, чтобы уйти глубже.'},
+sp:{n:'Боковая планка',how:'На локте, с колен или с прямых ног. Тело одной линией от головы до колен или стоп.',cue:'Таз вперёд и вверх, не проваливается назад.',bad:'Болит плечо — делайте с колен.'},
+ws:{n:'Скольжение руками по стене',how:'Спина, таз и затылок у стены. Руки «буквой W», скользите вверх и вниз, не отрывая предплечья.',cue:'Рёбра не выпирают вперёд.',bad:''},
+ct:{n:'Втягивание подбородка',how:'Стоя у стены, мягко втяните подбородок назад, как будто делаете двойной подбородок. Задержка 3 с.',cue:'Затылок скользит вверх по стене.',bad:'Не опускайте голову вниз — движение назад.'},
+mc:{n:'Скручивания Макгилла',how:'Лёжа, одна нога согнута, руки под поясницей. Приподнимите только голову и плечи на 2–3 см, держите 10 с. 6 повторов.',cue:'Шея неподвижна, работает пресс.',bad:'Не подтягивайте себя руками за голову.'},
+bd:{n:'Птица-собака',how:'На четвереньках вытяните противоположные руку и ногу, пауза 3 с, верните. 8 повторов.',cue:'Таз не заваливается, на поясницу можно поставить стакан.',bad:'Ногу не задирайте выше линии тела.'},
+bw:{n:'Шаги в сторону с резинкой',how:'Резинка над коленями, полуприсед. Короткие шаги в сторону, 15 в одну, потом 15 обратно.',cue:'Горит сбоку таза — так и надо.',bad:'Колени не заваливаются внутрь.'},
+sl:{n:'Мост на одной ноге',how:'Как обычный мост, вторая нога прямая или подтянута к груди. 10 повторов.',cue:'Таз ровный, не перекашивается.',bad:'Сводит заднюю поверхность — стопу ближе к тазу.'},
+n9:{n:'Поза 90/90',how:'Сидя, обе ноги согнуты под 90°: одна спереди, другая сбоку. Корпус прямо, мягко наклонитесь к передней ноге.',cue:'Тянет в ягодице и бедре, дыхание спокойное.',bad:'Неприятно в крестце — уберите наклон.'},
+pc:{n:'Грудные в дверном проёме',how:'Предплечье на косяке, локоть на уровне плеча. Шагните вперёд до натяжения в груди.',cue:'Плечо вниз и назад.',bad:'Покалывание в руке — локоть ниже.'},
+hg:{n:'Вис на турнике',how:'Хват чуть шире плеч, повисните, плечи слегка подтяните вниз.',cue:'Дышите, позвоночник вытягивается.',bad:'Болит правое плечо — ноги на полу, частичный вис.'},
+gs:{n:'Сжатия ягодиц стоя',how:'Встаньте, сожмите ягодицы на 5 с, отпустите. 10 раз.',cue:'Копчик слегка под себя, живот не втягивать.',bad:''},
+hq:{n:'Полувыпад стоя',how:'Шаг назад, заднюю пятку оторвать, сжать ягодицу задней ноги и чуть подать таз вперёд.',cue:'Тянет спереди бедра задней ноги.',bad:''}
+};
+const S=(k,sec,meta,side)=>({k,sec,meta,side});
+const R=sec=>({k:REST,sec});
+const P={
+day:{t:'Каждый день',s:[
+ S('br',50,'Подход 1 из 2 · 5 дыханий'),R(15),S('br',50,'Подход 2 из 2 · 5 дыханий'),R(15),
+ S('db',60,'Подход 1 из 2 · 8 на сторону'),R(20),S('db',60,'Подход 2 из 2 · 8 на сторону'),R(20),
+ S('gb',50,'Подход 1 из 2 · 12 повторов'),R(20),S('gb',50,'Подход 2 из 2 · 12 повторов'),R(15),
+ S('hf',50,'Подход 1 из 2','Левое колено на полу'),R(8),S('hf',50,'Подход 1 из 2','Правое колено на полу'),R(8),
+ S('hf',50,'Подход 2 из 2','Левое колено на полу'),R(8),S('hf',50,'Подход 2 из 2','Правое колено на полу'),R(15),
+ S('sp',25,'Подход 1 из 2','На левом локте'),R(8),S('sp',25,'Подход 1 из 2','На правом локте'),R(15),
+ S('sp',25,'Подход 2 из 2','На левом локте'),R(8),S('sp',25,'Подход 2 из 2','На правом локте'),R(15),
+ S('ws',45,'10 повторов'),R(8),S('ct',35,'10 повторов')]},
+ext:{t:'Расширенная · 2 раза в неделю',s:[
+ S('mc',75,'Подход 1 из 3 · 6 × 10 с'),R(20),S('mc',75,'Подход 2 из 3 · 6 × 10 с'),R(20),S('mc',75,'Подход 3 из 3 · 6 × 10 с'),R(20),
+ S('bd',50,'Подход 1 из 2','Правая рука, левая нога'),R(8),S('bd',50,'Подход 1 из 2','Левая рука, правая нога'),R(15),
+ S('bd',50,'Подход 2 из 2','Правая рука, левая нога'),R(8),S('bd',50,'Подход 2 из 2','Левая рука, правая нога'),R(20),
+ S('bw',45,'Подход 1 из 2 · 15 + 15'),R(20),S('bw',45,'Подход 2 из 2 · 15 + 15'),R(20),
+ S('sl',40,'Подход 1 из 2 · 10 повторов','Левая нога на полу'),R(8),S('sl',40,'Подход 1 из 2 · 10 повторов','Правая нога на полу'),R(15),
+ S('sl',40,'Подход 2 из 2 · 10 повторов','Левая нога на полу'),R(8),S('sl',40,'Подход 2 из 2 · 10 повторов','Правая нога на полу'),R(20),
+ S('n9',90,'Мягко','Левая нога спереди'),R(8),S('n9',90,'Мягко','Правая нога спереди'),R(15),
+ S('pc',30,'Подход 1 из 2','Левая рука'),R(5),S('pc',30,'Подход 1 из 2','Правая рука'),R(8),
+ S('pc',30,'Подход 2 из 2','Левая рука'),R(5),S('pc',30,'Подход 2 из 2','Правая рука'),R(15),
+ S('hg',40,'Подход 1 из 2'),R(30),S('hg',40,'Подход 2 из 2')]},
+brk:{t:'Перерыв от сидения',s:[
+ S('gs',60,'10 × 5 с'),R(5),S('hq',30,'','Левая нога сзади'),R(5),S('hq',30,'','Правая нога сзади')]}
+};
+
+const $=i=>document.getElementById(i);
+const C=2*Math.PI*88;$('fgc').style.strokeDasharray=C;
+const mmss=s=>Math.floor(s/60)+':'+String(Math.max(0,Math.ceil(s)%60)).padStart(2,'0');
+const fmt=s=>{s=Math.ceil(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const store={get(){try{return JSON.parse(localStorage.getItem('taz-done')||'{}')}catch(e){return{}}},set(o){try{localStorage.setItem('taz-done',JSON.stringify(o))}catch(e){}}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let st={p:'day',i:0,rem:null,snd:true},run=false,last=0,tick=null,ac=null,wl=null;
+
+function steps(){return P[st.p].s}
+function cur(){return steps()[st.i]}
+function total(){return steps().reduce((a,x)=>a+x.sec,0)}
+function leftSec(){const s=steps();let a=st.rem??s[st.i].sec;for(let j=st.i+1;j<s.length;j++)a+=s[j].sec;return a}
+function nextWork(){const s=steps();for(let j=st.i+1;j<s.length;j++)if(s[j].k!==REST)return s[j];return null}
+
+function beep(f,d){if(!st.snd||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+
+function draw(){
+  const s=cur(),rest=s.k===REST,e=rest?null:EX[s.k],rem=st.rem??s.sec;
+  $('ringbox').classList.toggle('rest',rest);$('stage').classList.toggle('rest',rest);
+  $('time').textContent=fmt(rem);
+  $('fgc').style.strokeDashoffset=C*(1-rem/s.sec);
+  const nx=nextWork();
+  if(rest){$('phase').textContent='Отдых';$('side').textContent=nx?'Дальше: '+EX[nx.k].n:'';
+    const ne=nx?EX[nx.k]:null;$('exn').textContent=ne?'Дальше: '+ne.n:'Почти всё';$('exm').textContent=nx?[nx.meta,nx.side].filter(Boolean).join(' · '):'';$('how').textContent=ne?ne.how:'';$('cue').textContent=ne?ne.cue:'';$('bad').textContent='';}
+  else{$('phase').textContent=run?'Работа':(st.rem==null?'Готовы?':'Пауза');$('side').textContent=s.side||'';
+    $('exn').textContent=e.n;$('exm').textContent=[s.meta,s.side].filter(Boolean).join(' · ');$('how').textContent=e.how;$('cue').textContent=e.cue;$('bad').textContent=e.bad;}
+  $('go').textContent=run?'Пауза':(st.rem==null&&st.i===0?'Старт':'Дальше');
+  if(!run&&st.rem!=null)$('go').textContent='Продолжить';
+  const tt=total();$('prog').style.width=((tt-leftSec())/tt*100)+'%';
+  $('left').textContent='Осталось '+fmt(leftSec());
+  [...$('list').children].forEach(li=>{const a=+li.dataset.a,b=+li.dataset.b;li.classList.toggle('cur',st.i>=a&&st.i<=b);li.classList.toggle('done',st.i>b)});
+}
+
+function list(){
+  // group consecutive steps of same exercise (incl. rests between) into rows
+  const s=steps(),rows=[];
+  s.forEach((x,j)=>{if(x.k===REST){if(rows.length)rows[rows.length-1].b=j;return}
+    const r=rows[rows.length-1];if(r&&r.k===x.k){r.b=j;r.sec+=x.sec;r.n++}else rows.push({k:x.k,a:j,b:j,sec:x.sec,n:1})});
+  $('list').innerHTML=rows.map(r=>`<li data-a="${r.a}" data-b="${r.b}"><button data-j="${r.a}"><span class="n">${esc(EX[r.k].n)}</span><span class="d">${fmt(r.sec)}</span></button></li>`).join('');
+  $('sum').textContent=P[st.p].t+' · '+Math.round(total()/60)+' мин';
+}
+
+function week(){
+  const d=store.get(),t=new Date(),wd=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];let h='';
+  for(let k=6;k>=0;k--){const x=new Date(t);x.setDate(t.getDate()-k);const s=iso(x);h+=`<span class="${d[s]?'on':''} ${k===0?'td':''}">${wd[x.getDay()]}<b></b></span>`}
+  $('week').innerHTML=h;
+}
+function tabs(){$('tabs').innerHTML=Object.entries(P).map(([k,v])=>`<button data-p="${k}" aria-pressed="${k===st.p}">${esc(v.t.split(' · ')[0])}</button>`).join('')}
+
+function save(){window.claude?.hot?.snapshot?.(()=>({p:st.p,i:st.i,rem:st.rem,snd:st.snd}))}
+
+function go(j){st.i=Math.max(0,Math.min(steps().length-1,j));st.rem=null;$('fin').classList.remove('on');if(run){st.rem=cur().sec;}draw();save()}
+function finish(){stop();const d=store.get();d[iso(new Date())]=(d[iso(new Date())]||[]).concat(st.p);store.set(d);week();$('fin').classList.add('on');beep(660,.2);setTimeout(()=>beep(880,.4),220);buzz([200,100,200]);$('fin').scrollIntoView({block:'center',behavior:'smooth'})}
+function loop(){const now=performance.now(),dt=(now-last)/1000;last=now;
+  const before=Math.ceil(st.rem);st.rem-=dt;const after=Math.ceil(st.rem);
+  if(after!==before&&after<=3&&after>0)beep(cur().k===REST?520:440,.12);
+  if(st.rem<=0){if(st.i>=steps().length-1){st.rem=0;draw();finish();return}
+    st.i++;st.rem=cur().sec;const r=cur().k===REST;beep(r?520:880,.3);buzz(r?120:[80,60,80]);}
+  draw()}
+async function lock(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){wl=null}}
+function start(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}ac?.resume?.();
+  if(st.rem==null)st.rem=cur().sec;run=true;last=performance.now();clearInterval(tick);tick=setInterval(loop,200);lock();beep(880,.15);draw()}
+function stop(){run=false;clearInterval(tick);try{wl?.release()}catch(e){}wl=null;draw();save()}
+
+$('go').addEventListener('click',()=>run?stop():start());
+$('next').addEventListener('click',()=>go(st.i+1));
+$('prev').addEventListener('click',()=>go((st.rem!=null&&st.rem<cur().sec-3)?st.i:st.i-1));
+$('again').addEventListener('click',()=>{go(0)});
+$('snd').addEventListener('change',e=>{st.snd=e.target.checked;save()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b)go(+b.dataset.j)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;stop();st.p=b.dataset.p;st.i=0;st.rem=null;$('fin').classList.remove('on');tabs();list();draw();save()});
+document.addEventListener('keydown',e=>{if(e.target.closest('input'))return;if(e.key===' '){e.preventDefault();run?stop():start()}if(e.key==='ArrowRight')go(st.i+1);if(e.key==='ArrowLeft')go(st.i-1)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&run)lock()});
+addEventListener('claude:export',e=>e.detail.setRows('#list',steps().filter(x=>x.k!==REST).map(x=>({'Упражнение':EX[x.k].n,'Подход':x.meta||'','Сторона':x.side||'','Время':fmt(x.sec),'Как':EX[x.k].how}))));
+
+function boot(d){d=d||{};if(d.p&&P[d.p]){st.p=d.p;st.i=Math.min(d.i|0,P[d.p].s.length-1);st.rem=typeof d.rem==='number'?d.rem:null}if(d.snd===false)st.snd=false;$('snd').checked=st.snd;tabs();list();week();draw()}
+const h=window.claude?.hot;h?.ready?h.ready(boot):boot(h?.data);
+}
+</script>
+</body>
+</html>
