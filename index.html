@@ -464,8 +464,9 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
   if(b.id==='aigo'){const q=document.getElementById('aiq').value.trim();if(!q)return;shareText(foodPrompt(q));return}
   if(b.id==='aipaste'){pasteInto('aians');return}
   if(b.id==='aiparse'){const o=extractJSON(document.getElementById('aians').value),arr=o&&(Array.isArray(o.items)?o.items:Array.isArray(o.food)?o.food:null),it=arr?arr.filter(x=>x&&x.n&&isFinite(+x.k)).slice(0,15).map(x=>({n:String(x.n).slice(0,120),k:+x.k,p:+x.p||0})):[];aiRes=it.length?{items:it,note:''}:{err:1};render();return}
-  if(b.id==='qgo'){shareText(reviewPrompt());return}
-  if(b.id==='qcopy'){copyText(reviewPrompt());return}
+  if(b.id==='qgo'||b.id==='qcopy'){const q=Q(),miss=['age','h','w','inj','want'].filter(k=>!String(q[k]??'').trim());
+    if(['age','h','w'].some(k=>miss.includes(k))||miss.length>=2){toast(t('qMiss'));const el=document.getElementById('q-'+miss[0]);if(el){el.scrollIntoView({block:'center'});el.focus()}return}
+    if(b.id==='qgo')shareText(reviewPrompt());else copyText(reviewPrompt());return}
   if(b.id==='qpaste'){pasteInto('qans');return}
   if(b.id==='qparse'){revRes=parseProg(document.getElementById('qans').value);render();const el=document.getElementById('revres');if(el)el.scrollIntoView({block:'start'});return}
   if(b.id==='qapply'&&revRes&&revRes.prog){const M=clone(meta());M.progPrev=M.prog||null;M.prog=revRes.prog;if(revRes.kcal)M.kcal=revRes.kcal;if(revRes.prot)M.prot=revRes.prot;put('meta/settings',M);revRes=null;location.hash='plan';toast(t('applied'));return}
@@ -485,6 +486,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
   if(b.id==='cpy'){const txt=JSON.stringify(docs);navigator.clipboard?.writeText(txt).then(()=>toast(t('copied')),()=>{const ta=document.getElementById('impt');ta.value=txt;ta.closest('details').open=true;ta.select()});return}
   if(b.id==='impgo'){try{const o=JSON.parse(document.getElementById('impt').value);if(!o||typeof o!=='object'||!Object.keys(o).every(k=>/^(days|wk|meta)\//.test(k)))throw 0;for(const k in o){const l=docs[k];if(!l||(o[k].u||0)>(l.u||0)){docs[k]=o[k];push(k)}}saveLocal();render();toast(t('imported'))}catch(x){toast(t('bad'))}return}
 });
+app.addEventListener('input',e=>{const el=e.target,d=el.dataset;if(d.q&&el.type!=='checkbox'){const Q0=clone(docs['meta/q']||{});Q0[d.q]=el.value;put('meta/q',Q0)}});
 app.addEventListener('submit',e=>{if(e.target.id!=='faddf')return;e.preventDefault();const n=document.getElementById('fn').value.trim(),k=num(document.getElementById('fk').value);if(!n||k==null)return;addFood({n,k,p:document.getElementById('fp').value});render();toast('+ '+n)});
 document.getElementById('inst').onclick=()=>installApp();
 document.getElementById('prev').onclick=()=>{cur=addD(cur,-1);aiRes=null;render()};
@@ -507,7 +509,7 @@ fPast:'Спорт в прошлом',fPastPh:'Например: футбол 10 
 fDays:'Сколько дней в неделю готовы тренироваться',fLen:'Длина тренировки, мин',fWhere:'Где тренироваться',wGym:'Зал',wHome:'Дом',wOut:'Улица, турники',fEquip:'Что есть дома',fEquipPh:'Например: гантели до 20 кг, резинки, турник',
 fWant:'Что хочется улучшить',fWantPh:'Например: живот, ягодицы, плечи, растяжка, осанка',fFood:'Как питаетесь',fFoodPh:'Например: готовлю сам, завтрак — овсянка и яйца, бывают перекусы',fAlc:'Алкоголь',al0:'Не пью',al1:'Редко',al2:'Раз в неделю',al3:'Чаще',
 fSleep:'Сон, часов',fSit:'Сидите в день, часов',fLike:'Что нравится или не нравится',fLikePh:'Например: люблю бег, не люблю долгие тренировки',
-resOk:'Программа готова',resErr:'Не получилось прочитать ответ',apply:'Применить программу',applied:'Программа применена',resetd:'Стандартная программа возвращена',sessN:'Тренировки',
+qMiss:'Заполните анкету: возраст, рост, вес, травмы и что хотите улучшить',resOk:'Программа готова',resErr:'Не получилось прочитать ответ',apply:'Применить программу',applied:'Программа применена',resetd:'Стандартная программа возвращена',sessN:'Тренировки',
 bak:'Сохранить резервную копию в файл',rest:'Восстановить из файла',copied:'Скопировано — вставьте в чат с ИИ',shared:'Готово',instTxt:'Чтобы поставить приложение на телефон: меню Chrome ⋮ → «Установить приложение» или «Добавить на главный экран».'
 });
 Object.assign(T.en,{
@@ -523,7 +525,7 @@ fPast:'Sports in the past',fPastPh:'E.g. football 10 years, gym at 18–20',fNow
 fDays:'Days a week you can train',fLen:'Session length, min',fWhere:'Where to train',wGym:'Gym',wHome:'Home',wOut:'Outdoors, bars',fEquip:'Equipment at home',fEquipPh:'E.g. dumbbells up to 20 kg, bands, pull-up bar',
 fWant:'What to improve',fWantPh:'E.g. belly, glutes, shoulders, flexibility, posture',fFood:'How you eat',fFoodPh:'E.g. cook myself, oats and eggs for breakfast, some snacking',fAlc:'Alcohol',al0:'None',al1:'Rarely',al2:'Weekly',al3:'More often',
 fSleep:'Sleep, hours',fSit:'Sitting per day, hours',fLike:'Likes and dislikes',fLikePh:'E.g. love running, dislike long sessions',
-resOk:'Program ready',resErr:'Could not read the reply',apply:'Apply program',applied:'Program applied',resetd:'Standard program restored',sessN:'Workouts',
+qMiss:'Fill in the questionnaire: age, height, weight, injuries and what to improve',resOk:'Program ready',resErr:'Could not read the reply',apply:'Apply program',applied:'Program applied',resetd:'Standard program restored',sessN:'Workouts',
 bak:'Save a backup file',rest:'Restore from file',copied:'Copied — paste it into your AI chat',shared:'Done',instTxt:'To install on your phone: Chrome menu ⋮ → “Install app” or “Add to Home screen”.'
 });
 let revRes=null,instEv=null;
@@ -582,7 +584,7 @@ function reviewPrompt(){const q=Q(),ru=L()==='ru',g=k=>String(q[k]??'').trim()||
     :'{"app":"dnevnik","v":1,"kcal":2400,"prot":160,\n"summary":"Review in 3–6 sentences",\n"warnings":["Health warnings, if any"],\n"focus":["Top priorities, 2–5 items"],\n"week":{"mon":"A","tue":"R","wed":"B","thu":"X","fri":"C","sat":"R","sun":"X"},\n"sessions":{\n "A":{"name":"Legs and glutes","short":"A","run":false,"ex":[\n  {"id":"hth","name":"Barbell hip thrust","sets":3,"reps":"10-12","type":"w","tip":"2 s pause at top"}\n ]}\n}}';
   if(ru)return ['Ты — опытный тренер по силовой подготовке, бегу и питанию. Сделай мне персональный разбор и программу тренировок.','',
 'Мои данные:',`- Пол: ${q.sex==='f'?'женский':'мужской'}, возраст: ${g('age')}, рост: ${g('h')} см, вес: ${g('w')} кг, % жира: ${g('bf')}`,`- Цель: ${goal}`,`- Спорт в прошлом: ${g('past')}`,`- Сейчас: ${g('now')}`,`- Травмы, боли, ограничения: ${g('inj')}`,
-`- Готов тренироваться ${q.days||3} дней в неделю по ${q.len||60} минут`,`- Где: ${where}; дома есть: ${g('equip')}`,`- Хочу улучшить: ${g('want')}`,`- Питание: ${g('food')}; алкоголь: ${alc}`,`- Сон: ${g('sleep')} ч; сижу: ${g('sit')} ч в день`,`- Нравится / не нравится: ${g('like')}`,'',
+`- Готов тренироваться ${q.days||3} ${+(q.days||3)<5?'дня':'дней'} в неделю по ${q.len||60} минут`,`- Где: ${where}; дома есть: ${g('equip')}`,`- Хочу улучшить: ${g('want')}`,`- Питание: ${g('food')}; алкоголь: ${alc}`,`- Сон: ${g('sleep')} ч; сижу: ${g('sit')} ч в день`,`- Нравится / не нравится: ${g('like')}`,'',
 'Если я приложил фото — оцени осанку, пропорции, примерный % жира и отстающие зоны. Если фото нет — работай по анкете.','',
 'Что сделать:','1. Разбери мою ситуацию: сильные стороны, что отстаёт, на что обратить внимание по осанке и здоровью. Если есть признаки, что нужно к врачу, скажи прямо. Не ставь диагнозы.','2. Составь программу на неделю с учётом травм, графика и места тренировок. Предпочитай упражнения из списка ниже и указывай их id. Можно добавить свои — тогда "id":"".','3. Рассчитай калории и белок под цель.','4. В самом конце ответа дай один блок кода JSON строго по схеме — я вставлю его в приложение «Дневник формы».','',
 'Правила JSON: ключи тренировок — 1–3 латинские буквы или цифры, кроме R и X. R — день бега, X — отдых, их в sessions не описывай. week — все 7 дней. type: w — вес и повторы, b — повторы с собственным весом, t — секунды, d — метры. reps — число или диапазон "8-12", sets от 1 до 6. "run":true — если в тренировке есть пробежка вместе с упражнениями. short — до 5 символов. Все тексты на русском. tip — до 140 символов.','',
