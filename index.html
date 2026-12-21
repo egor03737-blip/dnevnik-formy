@@ -464,8 +464,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
   if(b.id==='aigo'){const q=document.getElementById('aiq').value.trim();if(!q)return;shareText(foodPrompt(q));return}
   if(b.id==='aipaste'){pasteInto('aians');return}
   if(b.id==='aiparse'){const o=extractJSON(document.getElementById('aians').value),arr=o&&(Array.isArray(o.items)?o.items:Array.isArray(o.food)?o.food:null),it=arr?arr.filter(x=>x&&x.n&&isFinite(+x.k)).slice(0,15).map(x=>({n:String(x.n).slice(0,120),k:+x.k,p:+x.p||0})):[];aiRes=it.length?{items:it,note:''}:{err:1};render();return}
+  if(b.id==='qgo2'||b.id==='qcopy2'){if(b.id==='qgo2')shareText(reviewPrompt());else copyText(reviewPrompt());document.getElementById('qwarn').innerHTML='';return}
   if(b.id==='qgo'||b.id==='qcopy'){const q=Q(),miss=['age','h','w','inj','want'].filter(k=>!String(q[k]??'').trim());
-    if(['age','h','w'].some(k=>miss.includes(k))||miss.length>=2){toast(t('qMiss'));const el=document.getElementById('q-'+miss[0]);if(el){el.scrollIntoView({block:'center'});el.focus()}return}
+    const wn=document.getElementById('qwarn');
+    if((['age','h','w'].some(k=>miss.includes(k))||miss.length>=2)&&!d.force){wn.innerHTML=`<div class="note warn">${t('qMiss')}<div class="row" style="margin-top:8px"><button class="ghost" data-force="1" id="${b.id==='qgo'?'qgo2':'qcopy2'}">${t('qForce')}</button></div></div>`;wn.scrollIntoView({block:'center'});return}
+    if(wn)wn.innerHTML='';
     if(b.id==='qgo')shareText(reviewPrompt());else copyText(reviewPrompt());return}
   if(b.id==='qpaste'){pasteInto('qans');return}
   if(b.id==='qparse'){revRes=parseProg(document.getElementById('qans').value);render();const el=document.getElementById('revres');if(el)el.scrollIntoView({block:'start'});return}
@@ -509,7 +512,7 @@ fPast:'Спорт в прошлом',fPastPh:'Например: футбол 10 
 fDays:'Сколько дней в неделю готовы тренироваться',fLen:'Длина тренировки, мин',fWhere:'Где тренироваться',wGym:'Зал',wHome:'Дом',wOut:'Улица, турники',fEquip:'Что есть дома',fEquipPh:'Например: гантели до 20 кг, резинки, турник',
 fWant:'Что хочется улучшить',fWantPh:'Например: живот, ягодицы, плечи, растяжка, осанка',fFood:'Как питаетесь',fFoodPh:'Например: готовлю сам, завтрак — овсянка и яйца, бывают перекусы',fAlc:'Алкоголь',al0:'Не пью',al1:'Редко',al2:'Раз в неделю',al3:'Чаще',
 fSleep:'Сон, часов',fSit:'Сидите в день, часов',fLike:'Что нравится или не нравится',fLikePh:'Например: люблю бег, не люблю долгие тренировки',
-qMiss:'Заполните анкету: возраст, рост, вес, травмы и что хотите улучшить',resOk:'Программа готова',resErr:'Не получилось прочитать ответ',apply:'Применить программу',applied:'Программа применена',resetd:'Стандартная программа возвращена',sessN:'Тренировки',
+qMiss:'Анкета почти пустая: нет возраста, роста, веса, травм или целей. Без них ИИ составит программу вслепую. Если ваш ИИ уже знает вас — отправляйте как есть.',qForce:'Отправить всё равно',resOk:'Программа готова',resErr:'Не получилось прочитать ответ',apply:'Применить программу',applied:'Программа применена',resetd:'Стандартная программа возвращена',sessN:'Тренировки',
 bak:'Сохранить резервную копию в файл',rest:'Восстановить из файла',copied:'Скопировано — вставьте в чат с ИИ',shared:'Готово',instTxt:'Чтобы поставить приложение на телефон: меню Chrome ⋮ → «Установить приложение» или «Добавить на главный экран».'
 });
 Object.assign(T.en,{
@@ -525,7 +528,7 @@ fPast:'Sports in the past',fPastPh:'E.g. football 10 years, gym at 18–20',fNow
 fDays:'Days a week you can train',fLen:'Session length, min',fWhere:'Where to train',wGym:'Gym',wHome:'Home',wOut:'Outdoors, bars',fEquip:'Equipment at home',fEquipPh:'E.g. dumbbells up to 20 kg, bands, pull-up bar',
 fWant:'What to improve',fWantPh:'E.g. belly, glutes, shoulders, flexibility, posture',fFood:'How you eat',fFoodPh:'E.g. cook myself, oats and eggs for breakfast, some snacking',fAlc:'Alcohol',al0:'None',al1:'Rarely',al2:'Weekly',al3:'More often',
 fSleep:'Sleep, hours',fSit:'Sitting per day, hours',fLike:'Likes and dislikes',fLikePh:'E.g. love running, dislike long sessions',
-qMiss:'Fill in the questionnaire: age, height, weight, injuries and what to improve',resOk:'Program ready',resErr:'Could not read the reply',apply:'Apply program',applied:'Program applied',resetd:'Standard program restored',sessN:'Workouts',
+qMiss:'The questionnaire is almost empty: no age, height, weight, injuries or goals. Without them the AI plans blind. If your AI already knows you, send it as is.',qForce:'Send anyway',resOk:'Program ready',resErr:'Could not read the reply',apply:'Apply program',applied:'Program applied',resetd:'Standard program restored',sessN:'Workouts',
 bak:'Save a backup file',rest:'Restore from file',copied:'Copied — paste it into your AI chat',shared:'Done',instTxt:'To install on your phone: Chrome menu ⋮ → “Install app” or “Add to Home screen”.'
 });
 let revRes=null,instEv=null;
@@ -559,7 +562,7 @@ function vReview(){const q=Q(),v=k=>esc(q[k]??''),
   <div class="grid3">${sel('alc','fAlc',[['0',t('al0')],['1',t('al1')],['2',t('al2')],['3',t('al3')]],'1')}${inp('sleep','fSleep','inputmode="decimal"')}${inp('sit','fSit','inputmode="decimal"')}</div>
   ${ta('like','fLike','fLikePh')}</div>
   <div class="step"><b class="n">2</b><div><h3>${t('q2')}</h3><p class="small mut" style="margin:4px 0 0">${t('q2t')}</p></div></div>
-  <div class="row" style="margin-top:10px"><button class="pri" id="qgo" style="flex:1">${t('send')}</button><button class="ghost" id="qcopy">${t('copyBtn')}</button></div>
+  <div class="row" style="margin-top:10px"><button class="pri" id="qgo" style="flex:1">${t('send')}</button><button class="ghost" id="qcopy">${t('copyBtn')}</button></div><div id="qwarn"></div>
   <div class="step"><b class="n">3</b><div><h3>${t('q3')}</h3><p class="small mut" style="margin:4px 0 0">${t('q3t')}</p></div></div>
   <div class="step"><b class="n">4</b><div><h3>${t('q4')}</h3><p class="small mut" style="margin:4px 0 0">${t('q4t')}</p></div></div>
   <textarea class="tall" id="qans" style="margin-top:10px" placeholder="${t('pasteAns')}"></textarea>
