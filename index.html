@@ -109,6 +109,9 @@ svg.ch{width:100%;height:190px;display:block}
 .week div{background:var(--card);border-radius:10px;padding:8px 2px;text-align:center;font-size:13px}
 .week div b{display:block;font-family:Archivo,sans-serif;font-size:17px}
 .week div.on{background:var(--clay);color:#fff}
+.shot{display:block;max-width:100%;max-height:360px;margin:12px auto 0;border-radius:10px;border:1px solid var(--line)}
+.filebtn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;cursor:pointer;margin-top:12px}
+.splits{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
 .note{border-left:4px solid var(--clay);padding:10px 14px;background:var(--card);border-radius:0 12px 12px 0;margin-top:12px;font-size:15px}
 .note.warn{border-color:var(--warn)}
 ol.steps,ul.lst{margin:8px 0 0;padding-left:20px}
@@ -284,12 +287,16 @@ const sessOf=s=>{const k=wk(s).s;return k&&sesMap()[k]?k:weekOf(pd(s).getDay())}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:null};
 const r1=x=>Math.round(x*10)/10;
+/* минуты: число или «мм:сс» / «ч:мм:сс» */
+const toMin=v=>{const m=String(v??'').trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);if(!m)return num(v);return m[3]!=null?(+m[1])*60+(+m[2])+(+m[3])/60:(+m[1])+(+m[2])/60};
+const paceOf=(km,mn)=>{if(!km||!mn)return '—';const sc=Math.round(mn/km*60);return Math.floor(sc/60)+':'+pad(sc%60)};
 const sum=(a,f)=>a.reduce((s,x)=>s+(f(x)||0),0);
 const unit=e=>e.k==='t'?t('sec'):e.k==='d'?t('m'):t('reps');
 function toast(m){const el=document.getElementById('toast');el.textContent=m;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1800)}
 const keys=pre=>Object.keys(docs).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length)).sort();
 
 /* ---------- state ---------- */
+const HID=['review','runshot'];
 let tab='today',cur=todayS(),aiRes=null,aiBusy=false,sample=null;
 const TABS=[
 ['today','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'],
@@ -326,9 +333,10 @@ function vTrain(){
   const s=sessOf(cur),W=wk(cur);
   let h=`<h2>${t('session')}</h2><div class="chips">${Object.keys(sesMap()).map(k=>`<button class="chip" data-sess="${k}" aria-pressed="${k===s}">${esc(tx(sesOf(k).n))}</button>`).join('')}</div>`;
   if(s==='X')return h+`<div class="note">${t('restTxt')}</div>`;
-  if(s==='R'||sesOf(s).run){const r=W.run||{},km=num(r.km),mn=num(r.min);const pace=km&&mn?(()=>{const x=mn/km;return Math.floor(x)+':'+pad(Math.round((x%1)*60))})():'—';
+  if(s==='R'||sesOf(s).run){const r=W.run||{},pace=paceOf(num(r.km),toMin(r.min));
     h+=`${s==='R'?'':`<h2>${t('run')}</h2>`}<div class="card"><div class="grid3"><label class="f">${t('km')}<input id="rkm" data-run="km" inputmode="decimal" value="${esc(r.km??'')}"></label><label class="f">${t('min')}<input id="rmin" data-run="min" inputmode="numeric" value="${esc(r.min??'')}"></label><label class="f">${t('type')}<select id="rtype" data-run="type">${['easy','long','int'].map(x=>`<option value="${x}" ${r.type===x?'selected':''}>${t(x)}</option>`).join('')}</select></label></div>
-    <p class="big" style="margin:14px 0 0"><span id="pace">${pace}</span><span class="small mut"> ${t('perkm')}</span></p></div>`;if(s==='R')return h+doneBtn(W);h+=`<h2>${t('circuit')}</h2><div class="note">${t('outTxt')}</div>`+sesOf(s).ex.map(id=>exCard(id,W)).join('');return h+doneBtn(W)}
+    <p class="big" style="margin:14px 0 0"><span id="pace">${pace}</span><span class="small mut"> ${t('perkm')}</span></p>${runExtra(r)}
+    <button class="ghost" data-go="runshot" style="width:100%;margin-top:14px">${t('rsBtn')}</button></div>`;if(s==='R')return h+doneBtn(W);h+=`<h2>${t('circuit')}</h2><div class="note">${t('outTxt')}</div>`+sesOf(s).ex.map(id=>exCard(id,W)).join('');return h+doneBtn(W)}
   h+=`<div class="note">${t('warm')}</div>`;
   h+=sesOf(s).ex.map(id=>exCard(id,W)).join('');
   return h+doneBtn(W)}
@@ -428,8 +436,8 @@ function render(){
   const isT=cur===todayS();
   document.getElementById('dt').textContent=isT?t('today'):nice(cur);
   document.getElementById('dsub').innerHTML=isT?esc(nice(cur)):`<span>${esc(t('wkd')[pd(cur).getDay()])}</span><button id="totd">${t('toToday')}</button>`;
-  document.getElementById('tabs').innerHTML=TABS.map(([k,ic])=>`<a href="#${k}" ${k===tab||(k==='plan'&&tab==='review')?'aria-current="page"':''}>${ic}<span>${t(k)}</span></a>`).join('');
-  const v={today:vToday,train:vTrain,food:vFood,progress:vProgress,plan:vPlan,review:vReview}[tab]||vToday;
+  document.getElementById('tabs').innerHTML=TABS.map(([k,ic])=>`<a href="#${k}" ${k===tab||(k==='plan'&&tab==='review')||(k==='train'&&tab==='runshot')?'aria-current="page"':''}>${ic}<span>${t(k)}</span></a>`).join('');
+  const v={today:vToday,train:vTrain,food:vFood,progress:vProgress,plan:vPlan,review:vReview,runshot:vRunShot}[tab]||vToday;
   document.getElementById('app').innerHTML=v();
   if(tab==='progress')drawW();
 }
@@ -442,11 +450,12 @@ function addFood(x){setDay(D=>{D.food=D.food||[];D.food.push({n:String(x.n).slic
 const app=document.getElementById('app');
 app.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(el.id==='resf'){restoreFile(el.files&&el.files[0]);return}
+  if(el.id==='rsfile'){if(el.files&&el.files[0])setShot(el.files[0]);render();return}
   if(d.q){const Q=clone(docs['meta/q']||{});Q[d.q]=el.type==='checkbox'?el.checked:el.value;put('meta/q',Q);return}
   if(d.f){const v=d.f==='note'?el.value:(el.value.trim()===''?null:num(el.value));setDay(D=>{if(v==null)delete D[d.f];else D[d.f]=v});toast(t('saved'))}
   else if(d.ex){const e0=exOf(d.ex);setWk(W=>{const a=W.ex[d.ex]||[];const i=+d.i;while(a.length<=i)a.push(['','']);a[i][+d.k]=el.value.trim();W.ex[d.ex]=a});
     const card=el.closest('.ex'),a=(wk(cur).ex||{})[d.ex]||[];card.classList.toggle('done',a.filter(r=>num(r[1])!=null).length>=e0.s)}
-  else if(d.run){setWk(W=>{W.run=W.run||{};W.run[d.run]=el.value.trim()});const r=wk(cur).run||{},km=num(r.km),mn=num(r.min),pe=document.getElementById('pace');if(pe)pe.textContent=km&&mn?Math.floor(mn/km)+':'+pad(Math.round(((mn/km)%1)*60)):'—'}
+  else if(d.run){setWk(W=>{W.run=W.run||{};W.run[d.run]=el.value.trim()});const r=wk(cur).run||{},pe=document.getElementById('pace');if(pe)pe.textContent=paceOf(num(r.km),toMin(r.min))}
   else if(d.set){const v=Math.round(num(el.value)||0);if(v>0){const M=clone(meta());M[d.set]=v;put('meta/settings',M);toast(t('saved'))}}
 });
 app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -478,7 +487,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
   if(b.id==='cxgo'||b.id==='cxcopy'){const txt=reportPrompt(document.getElementById('cxask').value.trim());(b.id==='cxgo'?shareText(txt):Promise.resolve(copyText(txt)||true)).then(ok=>{if(ok!==false)markSent()});return}
   if(b.id==='cxpaste'){pasteInto('cxans');return}
   if(b.id==='cxparse'){cxRes=parseUpdate(document.getElementById('cxans').value);document.getElementById('cxres').innerHTML=cxView();return}
-  if(b.id==='cxapply'&&cxRes&&!cxRes.err){applyUpdate(cxRes);cxRes=null;render();toast(t('cxDone'));return}
+  if(b.id==='cxapply'&&cxRes&&!cxRes.err){const U=cxRes;applyUpdate(U);cxRes=null;if(tab==='runshot'){setShot(null);document.getElementById('rsans').value='';const rd=(U.wo||[]).find(w=>w.run);if(rd)cur=rd.d;location.hash='train'}else render();toast(t('cxDone'));return}
+  if(b.id==='rsgo'){sendShot();return}
+  if(b.id==='rscopy'){copyText(shotPrompt());return}
+  if(b.id==='rspaste'){pasteInto('rsans');return}
+  if(b.id==='rsparse'){cxRes=parseUpdate(document.getElementById('rsans').value);document.getElementById('rsres').innerHTML=cxView();return}
   if(b.id==='cxinstr'){copyText(updSchema());return}
   if(b.id==='inst'){installApp();return}
   if(b.id==='pf-go'){const g=i=>document.getElementById(i).value,sx=g('pf-sex'),a=num(g('pf-age')),h=num(g('pf-h')),w=num(g('pf-w')),ac=num(g('pf-act')),go=g('pf-goal');
@@ -495,7 +508,7 @@ document.getElementById('inst').onclick=()=>installApp();
 document.getElementById('prev').onclick=()=>{cur=addD(cur,-1);aiRes=null;render()};
 document.getElementById('next').onclick=()=>{cur=addD(cur,1);aiRes=null;render()};
 document.getElementById('dsub').addEventListener('click',e=>{if(e.target.id==='totd'){cur=todayS();render()}});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);tab=TABS.some(x=>x[0]===h)||h==='review'?h:'today';render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h==='runshot'){cxRes=null;loadShared()}tab=TABS.some(x=>x[0]===h)||HID.includes(h)?h:'today';render();scrollTo(0,0)});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!editing()){dirty=false;render()}},60));
 
 /* ---------- review by own AI ---------- */
@@ -702,7 +715,7 @@ function reportPrompt(ask){const ru=L()==='ru',m=meta(),q=Q(),P=m.prof||{},end=t
     const c=D.chk||{},ch=CHK.filter(x=>c[x]).map(x=>t(x));if(ch.length)parts.push(ch.join(', '));
     const ex=Object.entries(W.ex||{}).filter(([,a])=>a.some(r=>num(r[1])!=null));
     if(ex.length)parts.push((ru?'тренировка ':'workout ')+(W.s||'')+': '+ex.map(([id,a])=>tx(exOf(id).n)+' '+fmtSets(exOf(id),a.filter(r=>num(r[1])!=null))).join('; '));
-    if(W.run&&num(W.run.km))parts.push((ru?'бег ':'run ')+W.run.km+(ru?' км за ':' km in ')+(W.run.min||'?')+(ru?' мин':' min'));
+    if(W.run&&num(W.run.km)){const R=W.run;parts.push((ru?'бег ':'run ')+R.km+(ru?' км за ':' km in ')+(R.min||'?')+(ru?' мин':' min')+(toMin(R.min)?`, ${ru?'темп':'pace'} ${paceOf(num(R.km),toMin(R.min))}`:'')+(R.type?`, ${t(R.type).toLowerCase()}`:'')+(R.hr?`, ${ru?'ср. пульс':'avg HR'} ${R.hr}`:'')+(R.kcal?`, ${R.kcal} ${ru?'ккал':'kcal'}`:'')+(R.splits&&R.splits.length?`, ${ru?'темп по км':'km splits'}: ${R.splits.join(' ')}`:''))}
     if(W.done&&!ex.length&&!(W.run&&num(W.run.km)))parts.push((ru?'тренировка выполнена: ':'workout done: ')+(W.s||''));
     if(String(D.note||'').trim())parts.push((ru?'заметка: ':'note: ')+D.note);
     if(parts.length){any=true;push(`${d} (${t('wkd')[pd(d).getDay()]}): ${parts.join(' | ')}`)}}
@@ -720,8 +733,8 @@ function parseUpdate(txt){const o=extractJSON(txt),ru=L()==='ru';if(!o)return{er
     if(Object.keys(U.t).length)U.ch.push(['chT',[U.t.kcal&&`${meta().kcal} → ${U.t.kcal} ${t('kc')}`,U.t.prot&&`${meta().prot} → ${U.t.prot} ${t('g')}`].filter(Boolean).join(', ')]);else delete U.t}
   const fd=(Array.isArray(o.food)?o.food:Array.isArray(o.items)?o.items:[]).filter(x=>x&&x.n&&isFinite(+x.k)).slice(0,40).map(x=>({d:okD(x.date),n:String(x.n).slice(0,120),k:+x.k,p:+x.p||0}));
   if(fd.length){U.food=fd;U.ch.push(['chFood',fd.map(x=>`${x.n} — ${Math.round(x.k)} ${t('kc')}`).join('; ')])}
-  const wo=(Array.isArray(o.workouts)?o.workouts:[]).filter(Boolean).slice(0,14).map(w=>({d:okD(w.date),s:w.session?String(w.session).slice(0,3):'',ex:(Array.isArray(w.ex)?w.ex:[]).filter(e=>e&&(e.id||e.name)&&Array.isArray(e.sets)).map(e=>({id:exId(e),n:String(e.name||'').slice(0,80),sets:e.sets.slice(0,10).map(r=>[String(num(r&&r[0])??''),String(num(r&&r[1])??'')])})),run:w.run&&num(w.run.km)?{km:String(num(w.run.km)),min:String(num(w.run.min)??''),type:['easy','long','int'].includes(w.run.type)?w.run.type:'easy'}:null}));
-  if(wo.length){U.wo=wo;U.ch.push(['chWo',wo.map(w=>`${nice(w.d)}: ${[...w.ex.map(e=>e.n||tx(exOf(e.id).n)),w.run?(ru?'бег ':'run ')+w.run.km+' km':''].filter(Boolean).join(', ')}`).join('; ')])}
+  const wo=(Array.isArray(o.workouts)?o.workouts:[]).filter(Boolean).slice(0,14).map(w=>({d:okD(w.date),s:w.session?String(w.session).slice(0,3):'',ex:(Array.isArray(w.ex)?w.ex:[]).filter(e=>e&&(e.id||e.name)&&Array.isArray(e.sets)).map(e=>({id:exId(e),n:String(e.name||'').slice(0,80),sets:e.sets.slice(0,10).map(r=>[String(num(r&&r[0])??''),String(num(r&&r[1])??'')])})),run:w.run&&num(w.run.km)?parseRun(w.run):null}));
+  if(wo.length){U.wo=wo;U.ch.push(['chWo',wo.map(w=>`${nice(w.d)}: ${[...w.ex.map(e=>e.n||tx(exOf(e.id).n)),w.run?(ru?'бег ':'run ')+w.run.km+(ru?' км':' km')+(w.run.min?(ru?' за ':' in ')+w.run.min:'')+(w.run.splits?` (${w.run.splits.length} ${ru?'отр.':'splits'})`:''):''].filter(Boolean).join(', ')}`).join('; ')])}
   const bd=(Array.isArray(o.body)?o.body:[]).filter(Boolean).slice(0,40).map(x=>({d:okD(x.date),weight:num(x.weight),waist:num(x.waist),steps:num(x.steps)}));
   if(bd.length){U.body=bd;U.ch.push(['chBody',bd.map(x=>`${nice(x.d)}: ${[x.weight!=null&&x.weight+' '+t('kg'),x.waist!=null&&x.waist+' cm',x.steps!=null&&x.steps+' '+t('steps').toLowerCase()].filter(Boolean).join(', ')}`).join('; ')])}
   const nt=(Array.isArray(o.notes)?o.notes:typeof o.notes==='string'?[o.notes]:[]).map(String).filter(Boolean).slice(0,8);
@@ -735,7 +748,7 @@ function applyUpdate(U){const M=clone(meta());
   put('meta/settings',M);
   for(const x of U.food||[]){const D=clone(day(x.d));D.food=D.food||[];if(!D.food.some(y=>y.n===x.n&&y.k===Math.round(x.k)))D.food.push({n:x.n,k:Math.round(x.k),p:r1(x.p),t:Date.now()});put('days/'+x.d,D)}
   for(const x of U.body||[]){const D=clone(day(x.d));for(const f of['weight','waist','steps'])if(x[f]!=null)D[f]=x[f];put('days/'+x.d,D)}
-  for(const w of U.wo||[]){const W=clone(wk(w.d));if(w.s&&sesMap()[w.s])W.s=w.s;W.ex=W.ex||{};for(const e of w.ex)W.ex[e.id]=e.sets;if(w.run)W.run=w.run;W.done=true;put('wk/'+w.d,W)}}
+  for(const w of U.wo||[]){const W=clone(wk(w.d));if(w.s&&sesMap()[w.s])W.s=w.s;W.ex=W.ex||{};for(const e of w.ex)W.ex[e.id]=e.sets;if(w.run){W.run=w.run;const k=W.s&&sesMap()[W.s]?W.s:sessOf(w.d),logged=Object.values(W.ex).some(a=>a.some(r=>num(r[1])!=null));if(k!=='R'&&!sesOf(k).run&&!logged)W.s='R'}W.done=true;put('wk/'+w.d,W)}}
 function vCoach(){const m=meta(),ns=m.notes||[];
   return `<h2>${t('cx')}</h2><p class="small mut" style="margin:0">${t('cxTxt')}</p>
   <div class="card"><h3>${t('cxSend')}</h3><p class="small mut" style="margin:6px 0 0">${m.lastSent?t('cxWhat').replace('{d}',nice(repFrom())).replace('{n}',Math.round((pd(todayS())-pd(repFrom()))/864e5)+1):t('cxFirst')}</p>
@@ -749,8 +762,51 @@ function vCoach(){const m=meta(),ns=m.notes||[];
 function cxView(){if(cxRes.err)return `<div class="note warn">${esc(cxRes.err)}</div>`;
   return `<h3 style="margin-top:14px">${t('cxWill')}</h3><ul class="lst">${cxRes.ch.map(([k,v])=>`<li>${k==='warn'?'':`<b>${t(k)}:</b> `}${esc(v)}</li>`).join('')}</ul><button class="pri" id="cxapply" style="width:100%;margin-top:10px">${t('cxApply')}</button>`}
 
+/* ---------- run from a tracker screenshot ---------- */
+Object.assign(T.ru,{rsBtn:'Заполнить со скрина трекера',rs:'Пробежка со скрина',rsTxt:'Скрин из любого трекера: Strava, Nike Run Club, Garmin, часы. Ваш ИИ распознает дистанцию, время, темп по километрам и прокомментирует пробежку.',
+rs1:'1. Скрин пробежки',rsPick:'Выбрать скрин',rsOther:'Другой скрин',rsShareTip:'Быстрее: в галерее или трекере нажмите «Поделиться» → «Дневник».',rsDate:'Если даты на скрине нет, запишу на {d}.',
+rs2:'2. Отправить в ИИ',rs2Txt:'Выберите приложение ИИ — скрин и запрос уйдут в чат. Запрос ещё и копируется: если ИИ получил только картинку, вставьте его в чат.',rsCopy:'Скопировать запрос',
+rsManual:'Запрос скопирован. Откройте чат с ИИ, приложите скрин и вставьте запрос.',rsNoShot:'Сначала выберите скрин',
+rs3:'3. Вставить ответ ИИ',kcalRun:'ккал',hr:'ср. пульс',splits:'Темп по км'});
+Object.assign(T.en,{rsBtn:'Fill in from a tracker screenshot',rs:'Run from a screenshot',rsTxt:'A screenshot from any tracker: Strava, Nike Run Club, Garmin, a watch. Your AI reads distance, time and per-km pace, and comments on the run.',
+rs1:'1. Run screenshot',rsPick:'Choose screenshot',rsOther:'Another screenshot',rsShareTip:'Faster: in your gallery or tracker tap Share → Diary.',rsDate:'If the screenshot has no date, I will log it on {d}.',
+rs2:'2. Send to the AI',rs2Txt:'Pick your AI app — the screenshot and request go to the chat. The request is also copied: if the AI got only the picture, paste it into the chat.',rsCopy:'Copy request',
+rsManual:'Request copied. Open your AI chat, attach the screenshot and paste the request.',rsNoShot:'Choose a screenshot first',
+rs3:'3. Paste the AI reply',kcalRun:'kcal',hr:'avg HR',splits:'Pace per km'});
+let shot=null;
+function setShot(f){if(shot)URL.revokeObjectURL(shot.url);shot=f?{file:f,url:URL.createObjectURL(f)}:null}
+async function loadShared(){if(!('caches' in self))return;try{const c=await caches.open('dnevnik-share'),r=await c.match('./shared-img');if(!r)return;const b=await r.blob();await c.delete('./shared-img');
+  setShot(new File([b],decodeURIComponent(r.headers.get('x-name')||'screenshot.jpg'),{type:b.type||'image/jpeg'}));cur=todayS();if(tab==='runshot')render()}catch(e){}}
+function parseRun(r){const mn=toMin(r.time??r.min),sp=(Array.isArray(r.splits)?r.splits:[]).map(x=>String(x).trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x)).slice(0,100),kc=Math.round(num(r.kcal)),hr=Math.round(num(r.hr));
+  const o={km:String(r1(num(r.km)*100)/100),min:mn?(/:/.test(String(r.time??r.min))?String(r.time??r.min).trim():String(r1(mn))):'',type:['easy','long','int'].includes(r.type)?r.type:'easy'};
+  if(kc>0&&kc<5000)o.kcal=kc;if(hr>=40&&hr<=230)o.hr=hr;if(sp.length)o.splits=sp;return o}
+function runExtra(r){const a=[r.kcal&&`${r.kcal} ${t('kcalRun')}`,r.hr&&`${t('hr')} ${r.hr}`].filter(Boolean),sp=r.splits||[];if(!a.length&&!sp.length)return '';
+  return `${a.length?`<p class="small mut" style="margin:6px 0 0">${esc(a.join(' · '))}</p>`:''}${sp.length?`<div class="tiny mut" style="margin-top:12px">${t('splits')}</div><div class="splits small">${sp.map((x,i)=>`<span><span class="mut">${i+1}</span> <b>${esc(x)}</b></span>`).join('')}</div>`:''}`}
+function shotPrompt(){const ru=L()==='ru',d=cur;return ru?['Это скриншот моей пробежки из трекера. Распознай данные для приложения «Дневник формы» и коротко, в 2–4 предложениях, прокомментируй пробежку: темп, как разложил силы по отрезкам, что поправить.','',
+'В конце ответа дай ОДИН блок кода JSON:','```json',
+`{"app":"dnevnik","v":1,"workouts":[{"date":"${d}","run":{"km":3.42,"time":"20:22","type":"easy","kcal":295,"hr":148,"splits":["6:29","5:53","6:07","7:17"]}}],"notes":["Главный вывод одной фразой"]}`,'```',
+`Правила: date — дата пробежки со скрина в формате ГГГГ-ММ-ДД; если даты не видно — ${d}. km — дистанция в км (мили переведи в км). time — общее время «мм:сс» или «ч:мм:сс». type: easy — лёгкий бег, long — длинный (от 60 минут), int — интервалы или темповая. kcal и hr (средний пульс) — только если они есть на скрине, иначе не пиши эти поля. splits — темп каждого километра «м:сс» по порядку, последний неполный отрезок тоже; если отрезков нет — не пиши. Числа из примера не копируй — бери только то, что видно на скрине, ничего не придумывай. Если это не пробежка или данные не читаются — скажи об этом и JSON не давай.`].join('\n')
+ :['This is a screenshot of my run from a tracker. Read the data for the “Fitness diary” app and briefly, in 2–4 sentences, comment on the run: pace, how I spread the effort across splits, what to fix.','',
+'End your reply with ONE JSON code block:','```json',
+`{"app":"dnevnik","v":1,"workouts":[{"date":"${d}","run":{"km":3.42,"time":"20:22","type":"easy","kcal":295,"hr":148,"splits":["6:29","5:53","6:07","7:17"]}}],"notes":["The main takeaway in one sentence"]}`,'```',
+`Rules: date is the run date from the screenshot as YYYY-MM-DD; if no date is visible, ${d}. km is the distance in km (convert miles). time is the total time "mm:ss" or "h:mm:ss". type: easy, long (60+ minutes), int (intervals or tempo). kcal and hr (average heart rate) only if shown, otherwise omit them. splits is the pace of each km "m:ss" in order, including the last partial one; omit if there are no splits. Do not copy the example numbers — use only what the screenshot shows, invent nothing. If it is not a run or unreadable, say so and give no JSON.`].join('\n')}
+async function sendShot(){if(!shot){toast(t('rsNoShot'));return}const txt=shotPrompt(),f=shot.file;
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).catch(()=>{});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt});return}catch(e){if(e&&e.name==='AbortError')return}}
+  copyText(txt);toast(t('rsManual'))}
+function vRunShot(){
+  return `<h2>${t('rs')}</h2><p class="small mut" style="margin:0">${t('rsTxt')}</p>
+  <div class="card"><h3>${t('rs1')}</h3>${shot?`<img class="shot" src="${shot.url}" alt="">`:''}
+  <label class="filebtn">${shot?t('rsOther'):t('rsPick')}<input type="file" id="rsfile" accept="image/*" hidden></label>
+  <p class="tiny mut" style="margin:8px 0 0">${t('rsShareTip')}</p></div>
+  <div class="card"><h3>${t('rs2')}</h3><p class="small mut" style="margin:4px 0 0">${t('rs2Txt')}</p><p class="tiny mut" style="margin:6px 0 0">${esc(t('rsDate').replace('{d}',nice(cur)))}</p>
+  <div class="row" style="margin-top:10px"><button class="pri" id="rsgo" style="flex:1">${t('send')}</button><button class="ghost" id="rscopy">${t('rsCopy')}</button></div></div>
+  <div class="card"><h3>${t('rs3')}</h3><textarea class="tall" id="rsans" style="margin-top:10px" placeholder="${t('pasteAns')}"></textarea>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="rspaste">${t('pasteBuf')}</button><button id="rsparse" style="flex:1">${t('parse')}</button></div>
+  <div id="rsres">${cxRes?cxView():''}</div></div>`}
+
 /* ---------- boot ---------- */
-{const h=location.hash.slice(1);tab=TABS.some(x=>x[0]===h)||h==='review'?h:'today';render()}
+{const h=location.hash.slice(1);tab=TABS.some(x=>x[0]===h)||HID.includes(h)?h:'today';render();if(h==='runshot')loadShared()}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
