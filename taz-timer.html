@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Таз и осанка — таймер</title>
-<meta name="claude:search" content="Таймер домашней тренировки для таза и осанки: упражнения идут по очереди с обратным отсчётом, подсказками по технике, звуком и переходом к следующему. Три набора: ежедневный на 12 минут, расширенный на 20 минут и короткий перерыв от сидения. Похоже на интервальный таймер или карточку упражнений с большим кольцом отсчёта.">
+<meta name="claude:search" content="Таймер домашней тренировки для таза и осанки: упражнения идут по очереди с обратным отсчётом, схематичными рисунками поз, подсказками по технике, звуком и переходом к следующему. Три набора: ежедневный на 12 минут, расширенный на 20 минут и короткий перерыв от сидения. Похоже на интервальный таймер или карточку упражнений с большим кольцом отсчёта.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +73,19 @@ ol li.cur .d{color:inherit}
 #fin{display:none;text-align:center;background:var(--card);border-radius:20px;padding:24px}
 #fin.on{display:block}
 #fin b{font-size:28px;display:block}
+.pic{display:block;width:100%;max-height:170px;margin:-4px 0 10px}
+.pic .n{stroke:var(--ink);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.pic .f{stroke:var(--mut);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.5}
+.pic .hd{fill:var(--ink)}
+.pic .fl{stroke:var(--line);stroke-width:3}
+.pic .pr{stroke:var(--mut);stroke-width:3;fill:none;stroke-linecap:round}
+.pic .tg{fill:var(--hot);opacity:.35}
+.pic .ar{stroke:var(--hot);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pic .bn{stroke:var(--hot);stroke-width:4;stroke-linecap:round}
+ol li button{grid-template-columns:64px minmax(0,1fr) auto;align-items:center}
+ol li .th{width:64px;height:36px}
+ol li .th .fl{stroke-width:4}
+ol li.cur .pic .n,ol li.cur .pic .hd{stroke:var(--bg)}ol li.cur .pic .hd{fill:var(--bg)}
 @media(min-width:720px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.ringbox{width:100%}}
 @media(prefers-reduced-motion:reduce){#fgc{transition:none}}
 </style>
@@ -93,6 +106,7 @@ ol li.cur .d{color:inherit}
   </div>
   <div style="display:grid;gap:14px">
     <div class="ex">
+      <svg class="pic" id="pic" viewBox="0 0 200 112" role="img" aria-label="Поза упражнения"></svg>
       <div id="exn">Упражнение</div>
       <div id="exm"></div>
       <p id="how"></p>
@@ -176,6 +190,31 @@ brk:{t:'Перерыв от сидения',s:[
  S('gs',60,'10 × 5 с'),R(5),S('hq',30,'','Левая нога сзади'),R(5),S('hq',30,'','Правая нога сзади')]}
 };
 
+
+// poses: n = near chains, f = far chains, h = head, x = extra svg (props), t = target spot
+const A=(x1,y1,x2,y2)=>`<path class="ar" d="M${x1} ${y1}L${x2} ${y2}"/><path class="ar" d="M${x2} ${y2}l${(x1-x2)>0?6:-6} -5M${x2} ${y2}l${(x1-x2)>0?6:-6} 5"/>`;
+const AV=(x,y1,y2)=>`<path class="ar" d="M${x} ${y1}V${y2}M${x-5} ${y1+6}L${x} ${y1}L${x+5} ${y1+6}M${x-5} ${y2-6}L${x} ${y2}L${x+5} ${y2-6}"/>`;
+const POSE={
+br:{h:[30,96],n:[[44,99,82,100],[82,100,82,74,108,74],[44,99,60,101,76,101]],f:[[82,100,86,76,110,77]],x:'<path class="pr" d="M114 34V105"/>'},
+db:{h:[30,96],n:[[44,99,82,100],[44,99,46,80,48,62],[82,100,84,76,106,76]],f:[[44,99,30,92,14,94],[82,100,108,96,134,98]]},
+gb:{h:[30,96],n:[[44,99,84,72],[84,72,110,64,116,103],[44,99,60,102,76,103]],f:[[84,72,108,68,112,103]],t:[84,74]},
+hf:{h:[89,26],n:[[88,38,86,74],[86,74,116,76,114,103],[86,74,80,102,54,103],[88,38,76,58,84,72]],x:'<ellipse cx="80" cy="106" rx="14" ry="4" fill="var(--line)"/>',t:[90,84]},
+sp:{h:[38,76],n:[[50,80,100,90],[100,90,125,97,152,103],[50,80,50,103,70,103],[50,80,80,70,98,86]],t:[100,90]},
+ws:{h:[71,22],n:[[68,36,66,72],[66,72,74,88,72,104],[68,36,64,24,64,6]],f:[[66,72,70,88,66,104]],x:'<path class="pr" d="M58 0V105"/>'+AV(44,10,46)},
+ct:{h:[96,20],n:[[96,34,96,70],[96,70,97,87,96,104,106,104],[96,34,97,52,99,68]],f:[[96,70,93,87,92,104]],x:'<path class="pr" d="M84 0V105"/>'+A(124,20,108,20)},
+mc:{h:[33,87],n:[[46,95,82,100],[82,100,100,80,116,103],[46,95,60,103,72,104]],f:[[82,100,108,101,134,102]],x:'<path class="ar" d="M30 76V60M25 66L30 60L35 66"/>'},
+bd:{h:[47,63],n:[[60,68,104,70],[60,68,40,66,20,64],[104,70,130,68,156,66]],f:[[60,68,60,86,60,103],[104,70,104,102,130,103]]},
+bw:{h:[100,22],n:[[100,36,100,70],[100,70,84,86,78,104],[100,70,116,86,122,104],[100,36,84,52,92,68],[100,36,116,52,108,68]],x:'<path class="bn" d="M84 82H116"/>'+A(140,60,170,60),t:[114,70]},
+sl:{h:[30,96],n:[[44,99,84,72],[84,72,108,62,134,52],[44,99,60,102,76,103]],f:[[84,72,108,68,112,103]],t:[84,74]},
+n9:{h:[96,50],n:[[92,64,80,99],[80,99,112,100,98,106],[92,64,104,84,110,96]],f:[[80,99,54,100,50,90]],x:'<text x="118" y="92" font-size="13" font-weight="800" fill="var(--mut)">90°</text>',t:[82,96]},
+pc:{h:[95,22],n:[[94,36,92,72],[92,72,104,88,108,104],[94,36,114,36,116,14]],f:[[92,72,86,88,80,104]],x:'<path class="pr" d="M120 0V105"/><path class="pr" d="M150 0V105"/>',t:[100,44]},
+hg:{h:[100,26],n:[[100,36,100,72],[88,36,112,36],[88,36,86,22,86,8],[112,36,114,22,114,8],[100,72,96,88,95,104],[100,72,104,88,105,104]],x:'<path class="pr" d="M60 8H140"/>'},
+gs:{h:[100,20],n:[[100,34,100,70],[100,70,101,87,100,104,110,104],[100,34,101,52,103,68]],f:[[100,70,98,87,96,104]],t:[93,73]},
+hq:{h:[101,22],n:[[100,34,98,70],[98,70,120,82,124,104],[98,70,80,88,64,102],[100,34,88,54,96,68]],t:[92,80]}
+};
+const chain=(c,cl)=>{let d='M'+c[0]+' '+c[1];for(let i=2;i<c.length;i+=2)d+='L'+c[i]+' '+c[i+1];return `<path class="${cl}" d="${d}"/>`};
+function pose(k,floor=true){const p=POSE[k];if(!p)return'';
+  return (floor&&k!=='hg'?'<path class="fl" d="M4 106H196"/>':'')+(p.x||'')+(p.t?`<circle class="tg" cx="${p.t[0]}" cy="${p.t[1]}" r="11"/>`:'')+(p.f||[]).map(c=>chain(c,'f')).join('')+p.n.map(c=>chain(c,'n')).join('')+`<circle class="hd" cx="${p.h[0]}" cy="${p.h[1]}" r="9"/>`}
 const $=i=>document.getElementById(i);
 const C=2*Math.PI*88;$('fgc').style.strokeDasharray=C;
 const mmss=s=>Math.floor(s/60)+':'+String(Math.max(0,Math.ceil(s)%60)).padStart(2,'0');
@@ -197,7 +236,8 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
 function draw(){
   const s=cur(),rest=s.k===REST,e=rest?null:EX[s.k],rem=st.rem??s.sec;
-  $('ringbox').classList.toggle('rest',rest);$('stage').classList.toggle('rest',rest);
+  $('ringbox').classList.toggle('rest',rest);
+  {const nk=rest?(nextWork()||{}).k:s.k;$('pic').innerHTML=nk?pose(nk):''}$('stage').classList.toggle('rest',rest);
   $('time').textContent=fmt(rem);
   $('fgc').style.strokeDashoffset=C*(1-rem/s.sec);
   const nx=nextWork();
@@ -217,7 +257,7 @@ function list(){
   const s=steps(),rows=[];
   s.forEach((x,j)=>{if(x.k===REST){if(rows.length)rows[rows.length-1].b=j;return}
     const r=rows[rows.length-1];if(r&&r.k===x.k){r.b=j;r.sec+=x.sec;r.n++}else rows.push({k:x.k,a:j,b:j,sec:x.sec,n:1})});
-  $('list').innerHTML=rows.map(r=>`<li data-a="${r.a}" data-b="${r.b}"><button data-j="${r.a}"><span class="n">${esc(EX[r.k].n)}</span><span class="d">${fmt(r.sec)}</span></button></li>`).join('');
+  $('list').innerHTML=rows.map(r=>`<li data-a="${r.a}" data-b="${r.b}"><button data-j="${r.a}"><svg class="pic th" viewBox="0 0 200 112" aria-hidden="true">${pose(r.k)}</svg><span class="n">${esc(EX[r.k].n)}</span><span class="d">${fmt(r.sec)}</span></button></li>`).join('');
   $('sum').textContent=P[st.p].t+' · '+Math.round(total()/60)+' мин';
 }
 
