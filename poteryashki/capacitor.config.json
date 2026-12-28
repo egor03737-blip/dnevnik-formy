@@ -1,0 +1,8 @@
+{
+  "appId": "ru.poteryashki.app",
+  "appName": "Потеряшки",
+  "webDir": "public",
+  "appendUserAgent": "Poteryashki/0.1",
+  "backgroundColor": "#a9dc86",
+  "android": { "useLegacyBridge": true }
+}

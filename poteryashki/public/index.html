@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Потеряшки</title>
+<meta name="description" content="Прогулочная игра: ходите по городу, находите ожившие потерянные вещи и собирайте свою землю.">
+<meta name="theme-color" content="#0f6b74">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="hud" hidden>
+  <button id="me" class="chip" aria-label="Паспорт путника"><span id="face"></span><span><b id="meName"></b><small id="meSub"></small></span></button>
+  <div id="state" class="chip small" hidden></div>
+  <button id="center" class="round" aria-label="Вернуться к себе" hidden></button>
+  <div id="tip" class="panel" hidden></div>
+  <div id="stats" class="panel" hidden><div><b id="sKm"></b><small>прошли</small></div><div><b id="sTime"></b><small>в пути</small></div><p id="sHint"></p></div>
+  <nav>
+    <button id="bBag" class="side"><span></span>Находки</button>
+    <button id="walk"><span id="walkI"></span><b id="walkT">В путь</b></button>
+    <button id="bTop" class="side"><span></span>Игроки</button>
+  </nav>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<dialog id="found"></dialog>
+<dialog id="sheet"></dialog>
+<section id="intro" hidden></section>
+<script src="config.js"></script>
+<script src="vendor/capacitor.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
