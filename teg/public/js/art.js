@@ -74,8 +74,8 @@ export function hero(color, rank = 0, wear = {}, cls = '') {
   ${line('M54 33v4M70 33v4', K, 4)}${line('M50 28l7-1M67 27l7 1', K, 2.600)}${line('M58 49c4 2 8 1 11-2', K, 2.600)}
   ${wear.head === 'helmet' ? '' : wear.face === 'shades' ? p('M41 31c14-3 28-3 42 0l-2 7c-3 4-12 4-15 0l-4-4-4 4c-4 4-13 4-15 0z', '#ff2e88') + flat('M46 33l7-1-4 7zM67 33l7-1-4 7z', '#fff', .7) : ''}
   ${head}
-  <g class="arm">${wear.hand === 'boombox' ? held('boombox', 100, 122, .5) : wear.hand === 'can' ? held('can', 101, 104, .34, 8) : wear.hand === 'pad' ? held('pad', 101, 112, .4) : wear.hand === 'spray' ? held('spray', 101, 103, .4, 6) : ''}
-  ${p('M81 66c10 7 15 20 18 35l-11 4c-4-11-7-19-13-26z', sleeve)}<circle cx="95" cy="109" r="6" fill="${skin}"/></g>
+  <g class="arm">${p('M81 66c10 7 15 20 18 35l-11 4c-4-11-7-19-13-26z', sleeve)}${wear.hand === 'boombox' ? held('boombox', 100, 122, .5) : wear.hand === 'can' ? held('can', 102, 103, .42, 8) : wear.hand === 'pad' ? held('pad', 101, 112, .4) : wear.hand === 'spray' ? held('spray', 102, 101, .44, 6) : ''}
+  <circle cx="95" cy="109" r="6" fill="${skin}"/></g>
   </g></svg>`;
 }
 const I = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
