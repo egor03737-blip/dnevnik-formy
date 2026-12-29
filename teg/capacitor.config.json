@@ -1,0 +1,8 @@
+{
+  "appId": "ru.teg.game",
+  "appName": "ТЕГ",
+  "webDir": "public",
+  "appendUserAgent": "Teg/0.2",
+  "backgroundColor": "#101114",
+  "android": { "useLegacyBridge": true }
+}

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ТЕГ</string>
+    <string name="title_activity_main">ТЕГ</string>
+    <string name="package_name">ru.teg.game</string>
+    <string name="custom_url_scheme">ru.teg.game</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Запись прогулки</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#FF2E88</string>
+</resources>

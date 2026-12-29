@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ТЕГ</title>
+<meta name="description" content="Прогулочная игра с GPS: открывай город, находи вещи, оставляй граффити">
+<meta name="theme-color" content="#101114">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="hud" hidden>
+  <button id="me" class="chip" aria-label="Паспорт"><span id="face"></span><span><b id="meName"></b><small id="meSub"></small></span></button>
+  <div id="area" class="chip"><b id="aNum"></b><small>мой район</small></div>
+  <div id="state" class="panel" role="status" hidden></div>
+  <div id="tip" class="panel" hidden></div>
+  <button id="center" class="round" aria-label="Вернуться к себе" hidden></button>
+  <button id="spray" class="round" aria-label="Оставить граффити"></button>
+  <div id="stats" class="panel" hidden><div><b id="sKm"></b><small>прошёл</small></div><div><b id="sArea"></b><small>открыл</small></div><div><b id="sTime"></b><small>в пути</small></div></div>
+  <nav>
+    <button id="bBag" class="side"><span></span>Лут</button>
+    <button id="walk"><span id="walkI"></span><b id="walkT"></b></button>
+    <button id="bTop" class="side"><span></span>Топ</button>
+  </nav>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<dialog id="found"></dialog>
+<dialog id="sheet"></dialog>
+<section id="intro" hidden></section>
+<script src="config.js"></script>
+<script src="vendor/capacitor.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
