@@ -1,0 +1,51 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'ru.dnevnik.formy'
+    compileSdk = 36
+    defaultConfig {
+        applicationId 'ru.dnevnik.formy'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        // Ключ для раздачи файлом между своими. Для Google Play нужен отдельный, секретный.
+        sideload {
+            storeFile file('../sideload.keystore')
+            storePassword 'android'
+            keyAlias 'sideload'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.sideload }
+        release { signingConfig signingConfigs.sideload }
+    }
+    testOptions { unitTests { includeAndroidResources = true } }
+}
+
+// Дневник один и тот же для браузера и приложения: берём страницу из корня репозитория.
+abstract class CopyWeb extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getPages()
+    @OutputDirectory abstract DirectoryProperty getOut()
+    @Inject abstract FileSystemOperations getFs()
+    @TaskAction void run() { fs.sync { from pages; into out } }
+}
+def copyWeb = tasks.register('copyWeb', CopyWeb) {
+    pages.from('../../index.html', '../../manifest.webmanifest', '../../icon-192.png')
+}
+androidComponents {
+    onVariants(selector().all()) { v -> v.sources.assets.addGeneratedSourceDirectory(copyWeb) { it.out } }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+}

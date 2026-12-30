@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дневник формы</string>
+    <string name="channel">Подсчёт шагов</string>
+    <string name="steps_today">Шагов сегодня: %1$s</string>
+</resources>

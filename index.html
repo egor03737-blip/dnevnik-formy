@@ -290,6 +290,7 @@ function toast(m){const el=document.getElementById('toast');el.textContent=m;el.
 const keys=pre=>Object.keys(docs).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length)).sort();
 
 /* ---------- state ---------- */
+const NA=window.DnevnikApp||null; // мост приложения для Android, в браузере его нет
 let tab='today',cur=todayS(),aiRes=null,aiBusy=false,sample=null;
 const TABS=[
 ['today','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'],
@@ -312,11 +313,11 @@ function meter(lbl,v,tg,cls){const p=Math.min(100,tg?v/tg*100:0),ov=v>tg*1.05;re
 function vToday(){
   const D=day(cur),m=meta(),f=D.food||[],k=sum(f,x=>x.k),p=sum(f,x=>x.p),s=sessOf(cur),c=D.chk||{};
   return `${(meta().prof||prog())?'':welcome()}<div class="plan"><div><div class="tiny" style="opacity:.8">${t('byPlan')}</div><h3>${esc(tx(sesOf(s).n))}</h3></div><button data-go="train">${t('open')}</button></div>
-  <div class="card">${meter(t('kcal'),k,m.kcal)}${meter(t('prot')+', '+t('g'),p,m.prot,'p')}</div>
+  <div class="card">${meter(t('kcal'),k,m.kcal)}${meter(t('prot')+', '+t('g'),p,m.prot,'p')}</div>${stepsCard()}
   <h2>${t('habits')}</h2>
   <div class="chk">${CHK.map(x=>`<button class="tog" data-chk="${x}" aria-pressed="${!!c[x]}">${t(x)}</button>`).join('')}
   <button class="tog auto" aria-pressed="${p>=m.prot}" tabindex="-1">${t('protok')}</button>
-  <label class="f">${t('steps')}<input id="steps" data-f="steps" inputmode="numeric" value="${esc(D.steps??'')}" placeholder="8000+"></label></div>
+  ${stepsCard()?'':stepsField()}</div>
   <details class="card"><summary>${t('mobHow')}</summary><ol class="steps">${MOB.map(x=>`<li>${tx(x)}</li>`).join('')}</ol></details>
   <h2>${t('body')}</h2>
   <div class="grid2"><label class="f">${t('weight')}<input id="weight" data-f="weight" inputmode="decimal" value="${esc(D.weight??'')}" placeholder="83.0"></label>
@@ -368,13 +369,14 @@ function vProgress(){
     <div class="card"><svg class="ch" id="wch" role="img" aria-label="${t('weight')}"></svg></div>`}
   else h+=`<div class="note">${t('noData')}</div>`;
   const mo=monOf(cur),wd=Array.from({length:7},(_,i)=>addD(mo,i));
-  const fd=wd.filter(d=>(day(d).food||[]).length);
+  const fd=wd.filter(d=>(day(d).food||[]).length),sd=wd.filter(d=>num(day(d).steps)!=null);
   h+=`<h2>${t('thisWeek')}</h2><div class="week">${wd.map(d=>`<div class="${didWork(d)?'on':''}">${t('wkd')[pd(d).getDay()]}<b>${pd(d).getDate()}</b></div>`).join('')}</div>
   <div class="kpis"><div class="kpi"><div class="l">${t('wo')}</div><div class="v">${wd.filter(didWork).length} / 5</div></div>
   <div class="kpi"><div class="l">${t('runKm')}</div><div class="v">${r1(sum(wd,d=>num((wk(d).run||{}).km)))}</div></div>
   <div class="kpi"><div class="l">${t('avgK')}</div><div class="v">${fd.length?Math.round(sum(fd,d=>sum(day(d).food,x=>x.k))/fd.length):'—'}</div></div>
   <div class="kpi"><div class="l">${t('avgP')}</div><div class="v">${fd.length?Math.round(sum(fd,d=>sum(day(d).food,x=>x.p))/fd.length):'—'}</div></div>
-  <div class="kpi"><div class="l">${t('noAlcD')}</div><div class="v">${wd.filter(d=>(day(d).chk||{}).noalc).length} / 7</div></div></div>`;
+  <div class="kpi"><div class="l">${t('noAlcD')}</div><div class="v">${wd.filter(d=>(day(d).chk||{}).noalc).length} / 7</div></div>
+  <div class="kpi"><div class="l">${t('avgS')}</div><div class="v">${sd.length?nf(sum(sd,d=>num(day(d).steps))/sd.length):'—'}</div></div></div>`;
   const W8=Array.from({length:8},(_,i)=>addD(mo,-7*(7-i)));
   h+=`<h2>${t('weeks')}</h2>`+W8.map(m0=>{const ds=Array.from({length:7},(_,i)=>addD(m0,i)),n=ds.filter(didWork).length;
     return `<div class="wkrow"><span class="mut">${pd(m0).getDate()} ${t('mon')[pd(m0).getMonth()]}</span><div class="bar"><b style="width:${n/5*100}%"></b></div><span>${n}</span></div>`}).join('')+`<p class="tiny mut">${t('wo')} / 5</p>`;
@@ -443,7 +445,7 @@ const app=document.getElementById('app');
 app.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(el.id==='resf'){restoreFile(el.files&&el.files[0]);return}
   if(d.q){const Q=clone(docs['meta/q']||{});Q[d.q]=el.type==='checkbox'?el.checked:el.value;put('meta/q',Q);return}
-  if(d.f){const v=d.f==='note'?el.value:(el.value.trim()===''?null:num(el.value));setDay(D=>{if(v==null)delete D[d.f];else D[d.f]=v});toast(t('saved'))}
+  if(d.f){const v=d.f==='note'?el.value:(el.value.trim()===''?null:num(el.value));setDay(D=>{if(v==null)delete D[d.f];else D[d.f]=v});if(d.f==='steps')setTimeout(stepsTick);toast(t('saved'))}
   else if(d.ex){const e0=exOf(d.ex);setWk(W=>{const a=W.ex[d.ex]||[];const i=+d.i;while(a.length<=i)a.push(['','']);a[i][+d.k]=el.value.trim();W.ex[d.ex]=a});
     const card=el.closest('.ex'),a=(wk(cur).ex||{})[d.ex]||[];card.classList.toggle('done',a.filter(r=>num(r[1])!=null).length>=e0.s)}
   else if(d.run){setWk(W=>{W.run=W.run||{};W.run[d.run]=el.value.trim()});const r=wk(cur).run||{},km=num(r.km),mn=num(r.min),pe=document.getElementById('pace');if(pe)pe.textContent=km&&mn?Math.floor(mn/km)+':'+pad(Math.round(((mn/km)%1)*60)):'—'}
@@ -475,6 +477,9 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
   if(b.id==='qapply'&&revRes&&revRes.prog){const M=clone(meta());M.progPrev=M.prog||null;M.prog=revRes.prog;if(revRes.kcal)M.kcal=revRes.kcal;if(revRes.prot)M.prot=revRes.prot;put('meta/settings',M);revRes=null;location.hash='plan';toast(t('applied'));return}
   if(b.id==='qreset'){const M=clone(meta());M.progPrev=M.prog||null;delete M.prog;put('meta/settings',M);render();toast(t('resetd'));return}
   if(b.id==='bak'){backup();return}
+  if(b.id==='ston'){NA.startSteps();return}
+  if(b.id==='stoff'){NA.stopSteps();return}
+  if(b.id==='stbat'){NA.allowBattery();return}
   if(b.id==='cxgo'||b.id==='cxcopy'){const txt=reportPrompt(document.getElementById('cxask').value.trim());(b.id==='cxgo'?shareText(txt):Promise.resolve(copyText(txt)||true)).then(ok=>{if(ok!==false)markSent()});return}
   if(b.id==='cxpaste'){pasteInto('cxans');return}
   if(b.id==='cxparse'){cxRes=parseUpdate(document.getElementById('cxans').value);document.getElementById('cxres').innerHTML=cxView();return}
@@ -486,8 +491,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('button,[data-go]');if
     const bmr=10*w+6.25*h-5*a+(sx==='f'?-161:5),tdee=Math.round(bmr*ac/10)*10,adj={lose:-450,keep:0,gain:250}[go],M=clone(meta());
     M.tdee=tdee;M.kcal=Math.round((tdee+adj)/50)*50;M.prot=Math.round(w*(go==='gain'?1.8:2)/5)*5;M.prof={sex:sx,age:a,h,w,act:g('pf-act'),goal:go};put('meta/settings',M);render();toast(t('calcd'));return}
   if(d.lang){const M=clone(meta());M.lang=d.lang;put('meta/settings',M);render();return}
-  if(b.id==='cpy'){const txt=JSON.stringify(docs);navigator.clipboard?.writeText(txt).then(()=>toast(t('copied')),()=>{const ta=document.getElementById('impt');ta.value=txt;ta.closest('details').open=true;ta.select()});return}
-  if(b.id==='impgo'){try{const o=JSON.parse(document.getElementById('impt').value);if(!o||typeof o!=='object'||!Object.keys(o).every(k=>/^(days|wk|meta)\//.test(k)))throw 0;for(const k in o){const l=docs[k];if(!l||(o[k].u||0)>(l.u||0)){docs[k]=o[k];push(k)}}saveLocal();render();toast(t('imported'))}catch(x){toast(t('bad'))}return}
+  if(b.id==='cpy'){const txt=JSON.stringify(docs);if(NA){NA.copy(txt);toast(t('copied'));return}navigator.clipboard?.writeText(txt).then(()=>toast(t('copied')),()=>{const ta=document.getElementById('impt');ta.value=txt;ta.closest('details').open=true;ta.select()});return}
+  if(b.id==='impgo'){try{const o=JSON.parse(document.getElementById('impt').value);if(!o||typeof o!=='object'||!Object.keys(o).every(k=>/^(days|wk|meta)\//.test(k)))throw 0;for(const k in o){const l=docs[k];if(!l||(o[k].u||0)>(l.u||0))docs[k]=o[k]}saveLocal();stepsSync();render();toast(t('imported'))}catch(x){toast(t('bad'))}return}
 });
 app.addEventListener('input',e=>{const el=e.target,d=el.dataset;if(d.q&&el.type!=='checkbox'){const Q0=clone(docs['meta/q']||{});Q0[d.q]=el.value;put('meta/q',Q0)}});
 app.addEventListener('submit',e=>{if(e.target.id!=='faddf')return;e.preventDefault();const n=document.getElementById('fn').value.trim(),k=num(document.getElementById('fk').value);if(!n||k==null)return;addFood({n,k,p:document.getElementById('fp').value});render();toast('+ '+n)});
@@ -535,7 +540,7 @@ let revRes=null,instEv=null;
 const Q=()=>docs['meta/q']||{};
 function welcome(){return `<div class="card"><h3>${t('welcome')}</h3><p class="small mut" style="margin:4px 0 0">${t('welcomeTxt')}</p>
   <a class="plan" href="#review" style="text-decoration:none"><div><h3>${t('wRev')}</h3><div class="small" style="opacity:.85;margin-top:4px">${t('wRevTxt')}</div></div></a>
-  <p style="margin:14px 0 0"><b>${t('wQuick')}</b> <span class="small mut">${t('wQuickTxt')}</span></p></div>${vProf()}${standalone()?'':`<p class="tiny mut">${t('instTxt')}</p>`}`}
+  <p style="margin:14px 0 0"><b>${t('wQuick')}</b> <span class="small mut">${t('wQuickTxt')}</span></p></div>${NA?`<div class="card"><h3>${t('mig')}</h3><p class="small mut" style="margin:4px 0 0">${t('migTxt')}</p><label class="f" style="margin-top:10px">${t('rest')}<input type="file" id="resf" accept=".json,application/json"></label></div>`:''}${vProf()}${standalone()?'':`<p class="tiny mut">${t('instTxt')}</p>`}`}
 function revCard(){const p=prog();
   if(!p)return `<div class="plan"><div><h3>${t('rev')}</h3><div class="small" style="opacity:.85;margin-top:4px">${t('revNone')}</div></div><button data-go="review">${t('revGo')}</button></div>`;
   return `<h2>${t('rev')}</h2><div class="card"><p class="tiny mut" style="margin:0">${t('revDate')} ${esc(nice(iso(new Date(p.at||Date.now()))))}</p>
@@ -627,12 +632,12 @@ function parseProgObj(o){const ru=L()==='ru';
   if(!DAYK.some(d=>P.week[d]!=='X'&&P.week[d]!=='R')){const ks=Object.keys(P.sessions);['mon','wed','fri','tue','thu','sat'].slice(0,ks.length).forEach((d,i)=>P.week[d]=ks[i]);warn.push(ru?'В ответе не было расписания — расставил тренировки сам.':'No schedule in the reply — placed workouts automatically.')}
   const kc=Math.round(+o.kcal),pr=Math.round(+o.prot);
   return{prog:P,kcal:kc>=1200&&kc<=5000?kc:null,prot:pr>=40&&pr<=320?pr:null,warn}}
-async function shareText(txt){if(navigator.share){try{await navigator.share({text:txt});return true}catch(e){if(e&&e.name==='AbortError')return false}}copyText(txt);return true}
-function copyText(txt){(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(t('copied')),()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(t('copied'))}catch(e){}ta.remove()})}
-function pasteInto(id){const el=document.getElementById(id);if(!navigator.clipboard||!navigator.clipboard.readText){el.focus();return}navigator.clipboard.readText().then(x=>{el.value=x},()=>el.focus())}
-function backup(){const blob=new Blob([JSON.stringify(docs)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dnevnik-'+todayS()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function restoreFile(f){if(!f)return;f.text().then(x=>{const o=JSON.parse(x);if(!o||typeof o!=='object'||!Object.keys(o).every(k=>/^(days|wk|meta)\//.test(k)))throw 0;for(const k in o){const l=docs[k];if(!l||(o[k].u||0)>(l.u||0))docs[k]=o[k]}saveLocal();render();toast(t('imported'))}).catch(()=>toast(t('bad')))}
-const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function shareText(txt){if(NA){NA.share(txt);return true}if(navigator.share){try{await navigator.share({text:txt});return true}catch(e){if(e&&e.name==='AbortError')return false}}copyText(txt);return true}
+function copyText(txt){if(NA){NA.copy(txt);toast(t('copied'));return}(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(t('copied')),()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(t('copied'))}catch(e){}ta.remove()})}
+function pasteInto(id){const el=document.getElementById(id);if(NA){el.value=NA.paste();return}if(!navigator.clipboard||!navigator.clipboard.readText){el.focus();return}navigator.clipboard.readText().then(x=>{el.value=x},()=>el.focus())}
+function backup(){if(NA){NA.save('dnevnik-'+todayS()+'.json',JSON.stringify(docs));return}const blob=new Blob([JSON.stringify(docs)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dnevnik-'+todayS()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function restoreFile(f){if(!f)return;f.text().then(x=>{const o=JSON.parse(x);if(!o||typeof o!=='object'||!Object.keys(o).every(k=>/^(days|wk|meta)\//.test(k)))throw 0;for(const k in o){const l=docs[k];if(!l||(o[k].u||0)>(l.u||0))docs[k]=o[k]}saveLocal();stepsSync();render();toast(t('imported'))}).catch(()=>toast(t('bad')))}
+const standalone=()=>!!NA||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function installApp(){if(!instEv)return;instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;document.getElementById('inst').hidden=true})}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;document.getElementById('inst').hidden=false;document.getElementById('inst').textContent=L()==='ru'?'Установить':'Install'});
 
@@ -749,10 +754,51 @@ function vCoach(){const m=meta(),ns=m.notes||[];
 function cxView(){if(cxRes.err)return `<div class="note warn">${esc(cxRes.err)}</div>`;
   return `<h3 style="margin-top:14px">${t('cxWill')}</h3><ul class="lst">${cxRes.ch.map(([k,v])=>`<li>${k==='warn'?'':`<b>${t(k)}:</b> `}${esc(v)}</li>`).join('')}</ul><button class="pri" id="cxapply" style="width:100%;margin-top:10px">${t('cxApply')}</button>`}
 
+/* ---------- steps: counted by the Android app (android/), even when closed ---------- */
+Object.assign(T.ru,{avgS:'Ср. шагов в день',
+stOn:'Телефон считает сам, даже когда приложение закрыто.',stOff:'Телефон может считать шаги сам, в фоне.',stGo:'Включить подсчёт шагов',stStop:'Выключить подсчёт',
+stDen:'Нет разрешения «Физическая активность». Без него Android не отдаёт шаги.',stAllow:'Разрешить',
+stBat:'Телефон может остановить подсчёт ради экономии батареи.',stBatGo:'Не останавливать',
+stMan:'Вписано вручную. Очистите поле, и вернётся число из телефона.',stEdit:'Изменить',
+mig:'Уже ведёте дневник в браузере?',migTxt:'Откройте его там: Тренер → Настройки → «Сохранить резервную копию в файл». Потом выберите этот файл здесь, и все записи перейдут.',saveErr:'Не удалось сохранить файл'});
+Object.assign(T.en,{avgS:'Avg steps a day',
+stOn:'Your phone counts by itself, even when the app is closed.',stOff:'Your phone can count steps by itself in the background.',stGo:'Turn on step counting',stStop:'Turn off counting',
+stDen:'The “Physical activity” permission is missing. Android does not share steps without it.',stAllow:'Allow',
+stBat:'The phone may stop counting to save battery.',stBatGo:'Keep it running',
+stMan:'Entered by hand. Clear the field to get the phone’s number back.',stEdit:'Edit',
+mig:'Already keeping the diary in a browser?',migTxt:'Open it there: Coach → Settings → “Save a backup file”. Then choose that file here and all entries will move over.',saveErr:'Could not save the file'});
+const nf=x=>Math.round(x).toLocaleString(L()),STEP_GOAL=8000;
+const stepsInfo=()=>{try{return NA?JSON.parse(NA.steps()):null}catch(e){return null}};
+/* Счёт телефона попадает в день, пока число не поправили руками: sa — что записали сами.
+   Время правки u не трогаем, иначе восстановленная копия проиграла бы дню, где есть только шаги. */
+function stepsSync(){const I=stepsInfo();if(!I)return;let ch=false;
+  for(const[d,n]of Object.entries(I.days)){const D=day(d),own=D.steps==null;if(!n||!(own||D.steps===D.sa))continue;
+    const v=own?n:Math.max(n,D.steps);if(v===D.steps)continue;
+    docs['days/'+d]=Object.assign(clone(D),{steps:v,sa:v});ch=true}
+  if(ch)saveLocal()}
+const stepsField=()=>`<label class="f">${t('steps')}<input id="steps" data-f="steps" inputmode="numeric" value="${esc(day(cur).steps??'')}" placeholder="8000+"></label>`;
+function stepsCard(){const I=stepsInfo();if(!I||I.state==='nosensor')return '';
+  const D=day(cur),v=num(D.steps)||0,man=D.steps!=null&&D.steps!==D.sa,btn=(id,k,c)=>`<button class="${c}" id="${id}" style="width:100%;margin-top:10px">${t(k)}</button>`;
+  return `<div class="card" id="stepc"><div class="meter" style="margin:0"><div class="row"><span>${t('steps')}</span><span><strong>${nf(v)}</strong> <span class="mut">/ ${nf(STEP_GOAL)}</span></span></div><div class="bar"><b style="width:${Math.min(100,v/STEP_GOAL*100)}%"></b></div></div>
+  <p class="tiny mut" style="margin:6px 0 0">${t({off:'stOff',denied:'stDen'}[I.state]||(man?'stMan':'stOn'))}</p>
+  ${I.state==='off'?btn('ston','stGo','pri'):I.state==='denied'?btn('ston','stAllow','pri'):''}
+  ${I.state==='on'&&!I.battery?`<p class="tiny" style="margin:10px 0 0">${t('stBat')}</p>${btn('stbat','stBatGo','ghost')}`:''}
+  <details id="stepd" style="margin-top:6px"><summary class="small">${t('stEdit')}</summary>${stepsField()}${I.state==='on'?btn('stoff','stStop','ghost'):''}</details></div>`}
+/* Зовёт приложение: новые шаги, ответ на запрос разрешения, возвращение на экран. */
+function stepsTick(){newDay();stepsSync();const c=document.getElementById('stepc');if(!c||c.contains(document.activeElement)&&editing())return;
+  const op=document.getElementById('stepd').open;c.outerHTML=stepsCard();const d=document.getElementById('stepd');if(d)d.open=op}
+/* Приложение теперь живёт в памяти сутками: в полночь «Сегодня» должно стать новым днём. */
+let seen=todayS();
+function newDay(){const n=todayS();if(n===seen||editing())return;if(cur===seen){cur=n;aiRes=null;render()}seen=n}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});
+window.stepsTick=stepsTick;
+window.fileSaved=ok=>toast(t(ok?'saved':'saveErr'));
+
 /* ---------- boot ---------- */
+stepsSync();
 {const h=location.hash.slice(1);tab=TABS.some(x=>x[0]===h)||h==='review'?h:'today';render()}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!NA&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>

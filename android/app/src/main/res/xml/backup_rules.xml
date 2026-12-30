@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Показание датчика относится только к этому телефону, на новый его переносить нельзя. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="sharedpref" path="sensor.xml" /></cloud-backup>
+    <device-transfer><exclude domain="sharedpref" path="sensor.xml" /></device-transfer>
+</data-extraction-rules>
