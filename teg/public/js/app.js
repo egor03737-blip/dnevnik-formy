@@ -5,6 +5,8 @@ import { Net, store, serverUrl, cleanServer } from './net.js';
 import { Gps, Pretend, isNative, openSettings } from './gps.js';
 import { World } from './map.js';
 import { Pad, STENCILS, drawTag } from './tag.js';
+import { loadBars, barState, barSvg, today, KIND, DAY_NAMES } from './bars.js';
+import { dayText } from '../shared/hours.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -151,6 +153,43 @@ function tagCard(t) {
   go('tDel', { m: 'erase', id: t.id }, 'Стёрто'); go('tRep', { m: 'report', id: t.id }, 'Скрыто. Если пожалуются ещё двое, его не увидит никто'); go('tMute', { m: 'mute', id: t.by }, 'Рисунки этого игрока скрыты. Вернуть можно в паспорте');
 }
 
+// ——— бары и пабы
+let bars = [], barDate = '', barsKey = '', barTop = null, onlyOpen = true;
+const day = (s) => new Date(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+const eye = () => { const c = world.map.getCenter(); return S.pos ?? { lat: c.lat, lng: c.lng }; };
+function drawBars() { // раз в минуту: кто-то открылся, кто-то закрылся
+  if (!bars.length) return;
+  for (const b of bars) b.now = barState(b);
+  const off = store.get('noBars', false), key = off + barTop + bars.map((b) => b.now.short).join();
+  if (key !== barsKey) { barsKey = key; world.setBars(off ? [] : bars.map((b) => ({ ...b, s: b.now.s, top: b.id === barTop, label: b.name + (b.now.short ? '\n' + b.now.short : '') }))); }
+  barButton();
+}
+/** Кнопка нужна только в Белграде: рядом с игроком или там, куда он листает карту. */
+function barButton() { const c = world.map.getCenter(), near = (p) => p && bars.some((b) => metres(b, p) < 5000); $('bBars').hidden = !near(S.pos) && !near({ lat: c.lat, lng: c.lng }); }
+function barList() {
+  S.sheet = 'bars'; drawBars();
+  const at = eye(), off = store.get('noBars', false), all = bars.map((b) => ({ b, m: metres(b, at) })).sort((x, y) => x.m - y.m), list = all.filter(({ b }) => !onlyOpen || b.now.s === 'open').slice(0, 40);
+  sheet('Бары и пабы', `<div class="tabs"><button data-o="1" aria-pressed="${onlyOpen}">Открыты сейчас</button><button data-o="" aria-pressed="${!onlyOpen}">Все</button></div>
+    ${today().holiday ? '<p class="note">Сегодня в Сербии праздник, часы могут отличаться.</p>' : ''}
+    <div id="bRows">${list.length ? list.map(({ b, m }) => `<button class="barrow" data-b="${b.id}">${barSvg(b.kind, b.now.s)}<span><b>${esc(b.name)}</b><small class="s-${b.now.s}">${esc(b.now.text)}</small></span><i>${km(m)}</i></button>`).join('') : '<p>По данным карты, сейчас всё закрыто. Посмотри вкладку «Все».</p>'}</div>
+    <button class="toggle" role="switch" id="bShow" aria-checked="${!off}"><span>Показывать бары на карте</span><u></u></button>
+    <p class="note">Ближайшие ${list.length}, расстояние по прямой${S.pos ? '' : ' от центра карты'}. Данные OpenStreetMap на ${day(barDate)}.</p>`);
+  $('sheet').querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-o]'); if (b) { onlyOpen = !!b.dataset.o; barList(); } };
+  $('bRows').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) barCard(b.dataset.b, true); };
+  $('bShow').onclick = () => { store.set('noBars', off ? null : true); drawBars(); const y = $('sheet').scrollTop; barList(); $('sheet').scrollTop = y; };
+}
+function barCard(id, fromList) {
+  const b = bars.find((x) => x.id === id); if (!b) return; S.sheet = 'bar'; b.now = barState(b);
+  const { dow, holiday } = today(), ll = `${b.lat},${b.lng}`, maps = 'https://www.google.com/maps/', q = encodeURIComponent(`${b.name}, Beograd`);
+  const link = (href, text, alt = ' alt') => `<a class="btn${alt}" href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+  sheet(esc(b.name), `<div class="barhead">${barSvg(b.kind, b.now.s)}<div><b class="s-${b.now.s}">${esc(b.now.text)}</b><small>${[KIND[b.kind], b.addr && esc(b.addr), S.pos && `${km(metres(b, S.pos))} от тебя`].filter(Boolean).join(', ')}</small></div></div>
+    ${b.plan ? `<dl class="week">${b.plan.week.map((l, i) => `<dt class="${i === dow ? 'now' : ''}">${DAY_NAMES[i]}</dt><dd class="${i === dow ? 'now' : ''}">${dayText(l)}</dd>`).join('')}</dl>` : ''}
+    ${b.plan?.ph === 'off' ? '<p class="note">В праздники закрыто.</p>' : holiday && b.plan ? '<p class="note">Сегодня в Сербии праздник, часы могут отличаться.</p>' : ''}
+    ${link(`${maps}dir/?api=1&destination=${ll}&travelmode=walking`, 'Как дойти', '')}${fromList ? '<button class="btn alt" id="bGo">Показать на карте</button>' : ''}${b.web ? link(b.web, /instagram\.com/.test(b.web) ? 'Инстаграм' : 'Сайт') : ''}${link(`${maps}search/?api=1&query=${q}`, b.plan ? 'Проверить часы в Google' : 'Поискать часы в Google')}
+    <p class="note">Данные OpenStreetMap${b.checked && !isNaN(new Date(b.checked)) ? `, место проверяли ${day(b.checked)}` : ''}. Часы могли измениться.</p>`);
+  if ($('bGo')) $('bGo').onclick = () => { $('sheet').close(); store.set('noBars', null); barTop = b.id; drawBars(); world.show(b); };
+}
+
 // ——— экраны
 function bag(keep) {
   const { bag: b, wear, color, dist } = S.me, n = ITEMS.filter((i) => b[i.id]).length, y = $('sheet').scrollTop; S.sheet = 'bag';
@@ -263,12 +302,13 @@ function toggleWalk() {
 }
 
 // ——— запуск
-$('bBag').firstElementChild.innerHTML = icon.bag; $('bTop').firstElementChild.innerHTML = icon.people; $('center').innerHTML = icon.target; $('spray').innerHTML = icon.spray;
+$('bBag').firstElementChild.innerHTML = icon.bag; $('bTop').firstElementChild.innerHTML = icon.people; $('center').innerHTML = icon.target; $('spray').innerHTML = icon.spray; $('bBars').innerHTML = icon.glass;
 $('me').onclick = () => passport(); $('bBag').onclick = () => bag(); $('bTop').onclick = () => { S.top = null; players(); net.send({ m: 'top' }); };
-$('walk').onclick = toggleWalk; $('center').onclick = () => world.setFollow(true); $('spray').onclick = paintPad;
+$('walk').onclick = toggleWalk; $('center').onclick = () => world.setFollow(true); $('spray').onclick = paintPad; $('bBars').onclick = barList;
 S.walk = store.get('walk'); if (S.walk && Date.now() - S.walk.at > 12 * 3600_000) S.walk = null;
 let mapWarned = false;
 world = new World('map', {
+  onBar: (id) => barCard(id),
   onItem: (i) => { if (S.near.has(i.id)) { S.target = null; net.flush(); if (!net.send({ m: 'collect', id: i.id })) toast('Нет связи с сервером', 'bad'); } else S.target = i.id; drawTip(); },
   onTap: (p) => {
     S.target = null; drawTip(); const t = world.ground.tagAt(p.lat, p.lng); if (t) return tagCard(t);
@@ -279,6 +319,8 @@ world = new World('map', {
 world.onMapError = () => { if (!mapWarned) { mapWarned = true; toast('Карта не загружается. Проверь интернет', 'bad'); setTimeout(() => { mapWarned = false; }, 60_000); } };
 net = new Net({ url, world: pretend ? 'pretend' : 'solo', onMessage, onStatus: (s) => { S.status = s; drawState(); if (s === 'offline' && !S.me && !net.key && $('intro').hidden) intro('Сервер пока не отвечает, пробуем ещё раз…'); } });
 net.start();
+loadBars().then((r) => { bars = r.list; barDate = r.date; drawBars(); world.map.on('moveend', barButton); setInterval(drawBars, 60_000); }).catch(() => { /* без баров игра работает */ });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) drawBars(); });
 setInterval(() => { if (S.walk) drawWalk(); if (S.target) drawTip(); }, 5000);
 if (!isNative && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (location.hostname === 'localhost' && !isNative) window.game = { S, world, net };

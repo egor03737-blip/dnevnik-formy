@@ -3,6 +3,7 @@ import * as ml from '../vendor/maplibre-gl.mjs';
 import { item, hero } from './art.js';
 import { ITEM, rankOf } from '../shared/items.js';
 import { Ground } from './ground.js';
+import { barIcon, KIND } from './bars.js';
 
 // Цвета открытого города. Неоткрытую часть слой ground переводит в серый по яркости, поэтому яркости здесь разнесены нарочно.
 const INK = { land: '#1a1b20', wood: '#22301a', park: '#263519', sand: '#2e2c22', water: '#0b1f38', path: '#7d9c2a', road: '#c8ff2e', casing: '#0c0d10', rail: '#30323a', house: '#3d404b', text: '#ffffff', halo: '#101114' };
@@ -15,7 +16,7 @@ function style(c) {
   const BIG = cls('motorway', 'trunk', 'primary', 'secondary', 'tertiary'), SMALL = cls('minor', 'service', 'street', 'busway'), PATH = cls('path', 'track', 'pedestrian');
   const empty = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
   return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, reach: empty },
+    sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, reach: empty, bars: empty },
     sky: { 'sky-color': c.halo, 'horizon-color': c.halo, 'fog-color': c.halo },
     light: { anchor: 'viewport', color: '#ffffff', intensity: 0.25 },
     layers: [
@@ -32,23 +33,28 @@ function style(c) {
       { id: 'reach', type: 'line', source: 'reach', paint: { 'line-color': '#101114', 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [1.5, 1.5] } },
       { id: 'names', type: 'symbol', source: 'osm', 'source-layer': 'transportation_name', minzoom: 15, layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:ru'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 14, 'text-pitch-alignment': 'viewport', 'symbol-spacing': 320 }, paint: { 'text-color': c.halo, 'text-halo-color': c.text, 'text-halo-width': 2 } },
       { id: 'places', type: 'symbol', source: 'osm', 'source-layer': 'place', maxzoom: 15, layout: { 'text-field': ['coalesce', ['get', 'name:ru'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 15 }, paint: { 'text-color': c.halo, 'text-halo-color': c.text, 'text-halo-width': 2 } },
+      // бары выше слоя ground, поэтому видны в цвете и там, где игрок ещё не был; открытые важнее закрытых. Где тесно, часть значков прячется до приближения
+      { id: 'bars', type: 'symbol', source: 'bars', layout: { 'icon-image': ['concat', 'bar-', ['get', 'kind'], '-', ['get', 's']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.62, 17, 1, 19, 1.25], 'icon-anchor': 'bottom', 'icon-padding': 0,
+        'symbol-sort-key': ['case', ['get', 'top'], -1, ['match', ['get', 's'], 'open', 0, 'none', 1, 2]], 'icon-allow-overlap': ['step', ['zoom'], false, 18, true], 'text-field': ['step', ['zoom'], '', 16, ['get', 'label']], 'text-font': ['Noto Sans Regular'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, 0.15], 'text-max-width': 9, 'text-optional': true },
+        paint: { 'text-color': c.halo, 'text-halo-color': c.text, 'text-halo-width': 2 } },
     ] };
 }
 const fc = (...features) => ({ type: 'FeatureCollection', features });
 const feat = (type, coordinates, properties = {}) => ({ type: 'Feature', geometry: { type, coordinates }, properties });
 
 export class World {
-  constructor(el, { onItem, onTap, onFollow, onLook }) {
-    Object.assign(this, { onItem, onTap, onFollow, onLook });
+  constructor(el, { onItem, onTap, onFollow, onLook, onBar }) {
+    Object.assign(this, { onItem, onTap, onFollow, onLook, onBar });
     this.items = new Map(); this.others = new Map(); this.data = {}; this.follow = true; this.ground = new Ground();
     this.map = new ml.Map({ container: el, style: style(INK), center: [37.6176, 55.7558], zoom: 16.9, pitch: 58, maxPitch: 66, minZoom: 14, maxZoom: 19, pixelRatio: Math.min(2, devicePixelRatio || 1),
       attributionControl: { compact: true }, fadeDuration: 150, dragRotate: true });
     this.map.touchZoomRotate.enable(); this.map.setPadding({ top: innerHeight * 0.2 });
     // стиль загружается заново, если телефон отобрал у приложения видеопамять
-    this.map.on('style.load', () => { for (const k in this.data) this.map.getSource(k)?.setData(this.data[k]); if (!this.map.getLayer('ground')) this.map.addLayer(this.ground, 'reach'); });
+    this.map.on('style.load', () => { for (const k in KIND) for (const s of ['open', 'closed', 'none']) if (!this.map.hasImage(`bar-${k}-${s}`)) this.map.addImage(`bar-${k}-${s}`, barIcon(k, s), { pixelRatio: 2 });
+      for (const k in this.data) this.map.getSource(k)?.setData(this.data[k]); if (!this.map.getLayer('ground')) this.map.addLayer(this.ground, 'reach'); });
     this.map.on('moveend', () => { const c = this.map.getCenter(), a = this.eye; if (a && Math.hypot((c.lat - a.lat) * 111, (c.lng - a.lng) * 111 * Math.cos(c.lat * Math.PI / 180)) > 0.9) { this.eye = { lat: c.lat, lng: c.lng }; this.onLook(this.eye); } });
     this.map.on('dragstart', () => this.setFollow(false));
-    this.map.on('click', (e) => this.onTap(e.lngLat));
+    this.map.on('click', (e) => { const { x, y } = e.point, b = this.map.getLayer('bars') && this.map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ['bars'] })[0]; if (b) this.onBar(b.properties.id); else this.onTap(e.lngLat); });
     this.map.on('render', () => this.#scale());
     this.map.on('error', (e) => { if (e.sourceId === 'osm' || /openfreemap/.test(e.error?.url ?? '')) this.onMapError?.(); });
     addEventListener('resize', () => this.map.setPadding({ top: innerHeight * 0.2 }));
@@ -94,6 +100,9 @@ export class World {
       el.append(b); this.items.set(i.id, Object.assign(new ml.Marker({ element: el, anchor: 'bottom' }).setLngLat([i.lng, i.lat]).addTo(this.map), { it: i }));
     }
   }
+  setBars(list) { this.set('bars', fc(...list.map(({ id, kind, s, label, top, lng, lat }) => feat('Point', [lng, lat], { id, kind, s, label, top })))); }
+  /** Показать место на карте, не двигая героя. */
+  show(p) { this.setFollow(false); this.map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(17.2, this.map.getZoom()), duration: 700 }); }
   markNear(ids) { for (const [id, m] of this.items) m.getElement().classList.toggle('near', ids.has(id)); }
   setOthers(list) {
     const ids = new Set(list.map((i) => i.id));

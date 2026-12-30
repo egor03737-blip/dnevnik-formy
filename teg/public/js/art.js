@@ -85,6 +85,7 @@ export const icon = {
   target: I('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
   spray: I('<path d="M7 10h8v11H7zM8.500 10V7h5v3M10 4h2v3h-2z"/><path d="M17 4h.01M20 2.500h.01M20 5.500h.01"/>'),
   undo: I('<path d="M4 9h10a6 6 0 0 1 0 12H8M4 9l5-5M4 9l5 5"/>'),
+  glass: I('<path d="M5 9h11v12H5zM16 12h4v6h-4M9 13v4M12.500 13v4M5 9c-1-4 3-5 4.500-3.500C11 3 16 4 16 9"/>'),
   close: I('<path d="M6 6l12 12M18 6L6 18"/>'),
   play: `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
   stop: `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>`,
