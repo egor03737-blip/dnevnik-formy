@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
@@ -34,6 +35,8 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "https://" + WebViewAssetLoader.DEFAULT_DOMAIN + "/assets/index.html";
     private static final int PICK = 1, SAVE = 2, ASK = 3;
+
+    private static long crashedAt;
 
     private WebView web;
     private StepStore store;
@@ -63,7 +66,10 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                recreate(); // иначе вместе со страницей упадёт и подсчёт шагов
+                // Без этого вместе со страницей упал бы и подсчёт шагов. Падает снова и снова — закрываемся.
+                long now = SystemClock.elapsedRealtime();
+                if (crashedAt != 0 && now - crashedAt < 60_000) finish(); else recreate();
+                crashedAt = now;
                 return true;
             }
         });
