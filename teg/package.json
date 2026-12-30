@@ -11,7 +11,8 @@
     "start": "node server.js",
     "test": "node --test --test-timeout=20000 --test-force-exit test/*.test.js",
     "vendor": "node scripts/vendor.js",
-    "bars": "node scripts/bars.js"
+    "bars": "node scripts/bars.js",
+    "food": "node scripts/food.js"
   },
   "dependencies": {
     "ws": "^8.23.4"

@@ -37,6 +37,15 @@ test('время белградское, летнее тоже', () => {
   assert.equal(belgrade(Date.UTC(2026, 6, 1, 22, 30)).min, 30); assert.equal(belgrade(Date.UTC(2026, 6, 1, 22, 30)).dow, 3);
   assert.equal(belgrade(Date.UTC(2026, 11, 30, 23, 30)).min, 30);
 });
+test('файл еды: только высокие оценки, часы разбираются', () => {
+  const { list } = JSON.parse(fs.readFileSync(new URL('../public/food.json', import.meta.url)));
+  assert.ok(list.length > 50); assert.equal(new Set(list.map((b) => b.id)).size, list.length);
+  for (const b of list) {
+    assert.ok(b.lat > 44.6 && b.lat < 45 && b.lng > 20.1 && b.lng < 20.7, b.name); if (b.web) assert.match(b.web, /^https?:\/\//); if (b.hours) assert.ok(parseHours(b.hours), b.hours);
+    if (b.guide === 'star' || b.guide === 'bib') continue;
+    assert.ok(b.votes >= 300 && b.rating >= (b.guide ? 4.5 : b.kind === 'rest' ? 4.7 : 4.6), b.name);
+  }
+});
 test('файл баров: все в Белграде, ссылки безопасны, часы разбираются', () => {
   const { list } = BARS; assert.ok(list.length > 300); assert.equal(new Set(list.map((b) => b.id)).size, list.length);
   for (const b of list) { assert.ok(b.name && b.lat > 44.6 && b.lat < 45 && b.lng > 20.1 && b.lng < 20.7, b.id); if (b.web) assert.match(b.web, /^https?:\/\//); }
